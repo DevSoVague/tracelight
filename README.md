@@ -159,7 +159,7 @@ uv sync && uv run pytest -q      # 19 tests: events, threads, server, upmc-forma
 
 ## Used by
 
-- **Frontier engine** (COPD drug-discovery hypotheses, Nucleate BioHack 2026, MedTech track): where tracelight began as the Node Monitor. Ideas flow through profile, inactive-asset, active-landscape and red-team agents, one card per idea. tracelight opens its run files as they are, and `tl.observer()` replaces its original observer.
-- **rsolve** (SNP evidence reconciliation, Nucleate BioHack 2026, BioTech track): one card per SNP, 15 steps across four agents (sources, enrichment, reconciliation, summary), with LLM drafts streaming live.
+- **Frontier engine** (COPD drug-discovery hypotheses, personal project, COPD): where tracelight began as the Node Monitor. Ideas flow through profile, inactive-asset, active-landscape and red-team agents, one card per idea. tracelight opens its run files as they are, and `tl.observer()` replaces its original observer.
+- **rsolve** (SNP evidence reconciliation, personal project, SNPs): one card per SNP, 15 steps across four agents (sources, enrichment, reconciliation, summary), with LLM drafts streaming live.
 
 MIT licence.
