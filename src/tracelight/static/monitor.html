@@ -1,407 +1,635 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>tracelight</title>
 <style>
-:root{
-  --bg:#0e1116;--panel:#161b22;--panel2:#1c222b;--line:#2b3340;--text:#e6edf3;--muted:#8b97a8;
-  --ok:#3fb950;--warn:#d29922;--error:#f85149;--running:#58a6ff;--skipped:#6e7681;--accent:#58a6ff;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  color-scheme:dark;
-}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
-  --bg:#f6f8fa;--panel:#ffffff;--panel2:#f0f3f6;--line:#d0d7de;--text:#1f2328;--muted:#59636e;
-  --ok:#1a7f37;--warn:#9a6700;--error:#cf222e;--running:#0969da;--skipped:#818b98;--accent:#0969da;color-scheme:light}}
-:root[data-theme="light"]{--bg:#f6f8fa;--panel:#ffffff;--panel2:#f0f3f6;--line:#d0d7de;--text:#1f2328;--muted:#59636e;
-  --ok:#1a7f37;--warn:#9a6700;--error:#cf222e;--running:#0969da;--skipped:#818b98;--accent:#0969da;color-scheme:light}
+:root{--bg:#10141b;--bar:#10141bf5;--panel:#171e29;--head:#1c2634;--head-hover:#29384b;--line:#354258;--line2:#303a49;--field:#202937;--field-line:#445067;
+  --text:#e5eaf3;--muted:#a8bbd4;--soft:#c4d1e3;--accent:#78ddc6;--accent2:#88efcf;--active:#6ad6c1;--h3:#88d8cf;--pre:#101722;--prompt:#bfccdf;
+  --err:#fb8585;--err2:#ffadad;--done:#63d5af;--warn:#e3b341;--pending:#394353;--run:#efc778;--skip:#5b6676;--sel:#244c45;--sel-text:#b3ffe8;color-scheme:dark}
+:root[data-theme="light"]{--bg:#f6f8fa;--bar:#f6f8faf5;--panel:#ffffff;--head:#eef2f6;--head-hover:#e1e8ef;--line:#d0d7de;--line2:#d8dee4;--field:#ffffff;--field-line:#c5ced8;
+  --text:#1f2328;--muted:#57606a;--soft:#3d4650;--accent:#0f766e;--accent2:#0f766e;--active:#1a9b87;--h3:#0f766e;--pre:#f3f5f7;--prompt:#3d4650;
+  --err:#cf222e;--err2:#cf222e;--done:#2da44e;--warn:#bf8700;--pending:#d8dee4;--run:#bf8700;--skip:#b6bec8;--sel:#d6f3ed;--sel-text:#0b5149;color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
-header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.brand{font-weight:700;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
-.brand i{width:10px;height:10px;border-radius:50%;background:var(--skipped);display:inline-block}
-.brand i.live{background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulse 1.6s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
-select,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
-select{max-width:min(460px,70vw)}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+header{position:sticky;top:0;z-index:3;background:var(--bar);border-bottom:1px solid var(--line2);padding:16px 3vw;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+h1{font-size:23px;margin:0}h1 span{color:var(--accent)}
+header p{margin:0;color:var(--muted);font-size:13px}
+select,button,input{font:inherit;color:inherit;background:var(--field);border:1px solid var(--field-line);border-radius:7px;padding:7px 10px}
 button{cursor:pointer}
-.tabs{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-.tabs button{border:0;border-radius:0;background:transparent;padding:5px 12px;color:var(--muted)}
-.tabs button.on{background:var(--panel2);color:var(--text);font-weight:600}
-label{color:var(--muted);font-size:13px;cursor:pointer;display:flex;gap:5px;align-items:center}
+select#runs{max-width:min(340px,70vw);text-overflow:ellipsis}
+label{cursor:pointer;font-size:13px}
+.tabs{display:flex;border:1px solid var(--field-line);border-radius:8px;overflow:hidden}
+.tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:7px 14px}
+.tabs button[aria-selected="true"]{background:var(--sel);color:var(--sel-text);font-weight:600}
+#status{color:var(--accent2);font-size:13px}
 .spacer{flex:1}
-.summary{padding:12px 20px;display:flex;gap:10px 18px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line)}
-.summary h1{font-size:17px;margin:0 6px 0 0}
-.chip{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1px 9px;white-space:nowrap}
+.stats{display:flex;gap:8px 10px;flex-wrap:wrap;padding:12px 3vw;border-bottom:1px solid var(--line2);align-items:center}
+.stats:empty{display:none}
+.stats h2{font-size:17px;margin:0 8px 0 0}
+.chip{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:2px 10px;white-space:nowrap}
 .chip b{color:var(--text);font-weight:600}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
-.s-ok{--c:var(--ok)}.s-warn{--c:var(--warn)}.s-error{--c:var(--error)}.s-running{--c:var(--running)}.s-skipped{--c:var(--skipped)}.s-queued{--c:var(--line)}
-.dot{background:var(--c)}
-main{display:flex;min-height:calc(100vh - 110px)}
-#view{flex:1;min-width:0;padding:16px 20px 60px;overflow:auto}
-#empty{color:var(--muted);text-align:center;padding:80px 20px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--c,var(--muted))}
+.c-running{--c:var(--run)}.c-done{--c:var(--done)}.c-warn{--c:var(--warn)}.c-failed{--c:var(--err)}.c-skipped{--c:var(--skip)}
+main{max-width:1920px;margin:auto;padding:20px 3vw 60px}
+article{margin:0 0 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+article.active{border-color:var(--active)}article.s-failed{border-color:var(--err)}article.s-warn{border-color:var(--warn)}
+.top{padding:18px 22px;background:var(--head);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h2{font-size:19px;margin:0}
+.meta{color:var(--muted);font-size:13px}
+.badge{margin-left:auto;border-radius:20px;background:var(--line2);padding:3px 12px;font-size:12px}
+.active .badge{color:var(--accent2)}.s-failed .badge{color:var(--err2)}.s-warn .badge{color:var(--warn)}.s-skipped .badge{color:var(--muted)}
+.body{padding:12px 22px 22px}
+h3{font-size:14px;color:var(--h3);margin:18px 0 6px;text-transform:uppercase;letter-spacing:.07em}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0;background:var(--pre);border-radius:7px;padding:15px;max-height:520px;overflow:auto}
+.prompt pre{color:var(--prompt)}.err pre{color:var(--err2)}
+summary{cursor:pointer;color:var(--muted);padding:10px 0}
+p.note{color:var(--muted);font-size:13px}
+#empty{padding:60px 12px;text-align:center;color:var(--muted)}
 #empty code{background:var(--panel);padding:2px 6px;border-radius:5px}
+.summary{white-space:pre-wrap}.timing{font-size:12px;color:var(--muted)}
+.workflow-grid{display:flex;overflow-x:auto;gap:20px;padding:4px 2px 18px;scroll-snap-type:x proximity;scrollbar-gutter:stable;align-items:stretch}
+.workflow{flex:0 0 clamp(340px,31vw,580px);scroll-snap-align:start;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.workflow.active{border-color:var(--active)}.workflow.error{border-color:var(--err)}
+.workflow-head{width:100%;border:0;border-radius:0;background:var(--head);text-align:left;padding:18px;cursor:pointer;display:flex;align-items:start;gap:12px;min-height:116px;flex-wrap:wrap}
+.workflow-head:hover{background:var(--head-hover)}
+.workflow-head>span:first-child{flex:1;min-width:180px}
+.workflow-title{font-size:17px;font-weight:650;display:block}
+.workflow-caption{color:var(--muted);font-size:13px;display:block;margin-top:6px}
+.workflow-status{font-size:12px;color:var(--accent2);white-space:normal}
+.workflow.error .workflow-status{color:var(--err2)}
+.workflow-steps{height:460px;overflow:auto;padding:12px;scrollbar-gutter:stable;overscroll-behavior:contain}
+.workflow-steps:empty:before{content:'Waiting for this item’s workflow to start…';color:var(--muted);display:block;padding:20px;font-size:14px}
+.workflow article{margin-bottom:10px}.workflow .top{padding:12px;gap:8px}.workflow h2{font-size:15px}.workflow .body{padding:0 12px 12px}.workflow pre{font-size:12px;max-height:320px}.workflow .meta{font-size:12px}
+.node-details>summary{list-style:none;cursor:pointer}.node-details>summary::-webkit-details-marker{display:none}
+.node-details>summary:before{content:'▸';color:var(--muted)}.node-details[open]>summary:before{content:'▾'}
+.shared{margin:20px 0;border:1px solid var(--line);border-radius:12px;padding:0 18px}
+.shared>summary{font-size:16px;font-weight:600;color:var(--text)}
+.shared-content{max-height:650px;overflow:auto}
+.section-heading{font-size:20px;margin:24px 0 8px}
+#card-count{font-size:14px;color:var(--muted);font-weight:400}
+.board-bar{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin:8px 0 14px}
+.board-note{color:var(--muted);font-size:13px;margin:0}
+.agent-picker{display:flex;align-items:center;gap:9px}.agent-picker>span{font-size:13px;color:var(--muted)}
+#agent-select{min-width:200px;border-color:var(--accent)}
+.workflow-progress{padding:14px 16px;border-bottom:1px solid var(--line)}
+.progress-caption{font-size:13px;color:var(--soft);margin:0 0 10px}
+.progress-track{display:flex;gap:3px;height:12px}
+.progress-step{flex:1;min-width:4px;background:var(--pending);border-radius:3px}
+.progress-step.done{background:var(--done)}.progress-step.warn{background:var(--warn)}.progress-step.skipped{background:var(--skip)}
+.progress-step.running{background:var(--pending);outline:2px solid var(--run);outline-offset:-2px}
+.progress-step.failed{background:var(--err)}
+.progress-legend{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);margin-top:7px;flex-wrap:wrap}
+.live-preview,.agent-preview{padding:12px 16px;border-bottom:1px solid var(--line)}
+.live-preview h3{margin:0 0 7px;font-size:11px}
+.live-preview pre{height:140px;max-height:140px;font-size:12px;padding:10px;color:var(--soft)}
+.agent-preview{display:none}.agent-preview h3{font-size:12px;margin:12px 0 6px}.agent-preview pre{height:145px;max-height:145px;font-size:12px}
+.agent-preview-meta{font-size:12px;color:var(--muted);line-height:1.5;margin:0}
+body:not([data-agent-view="all"]) .agent-preview{display:block}
+body:not([data-agent-view="all"]) .live-preview{display:none}
+.step-timer{font-variant-numeric:tabular-nums;white-space:nowrap;font:12px ui-monospace,monospace;color:var(--muted)}.active .step-timer{color:var(--accent2)}
+.say{border-left:3px solid var(--accent);padding:6px 12px;margin:10px 0;color:var(--soft);white-space:pre-wrap;font-size:14px}
+.say b{color:var(--accent);font-weight:600;margin-right:6px}
+.logs{font:12px/1.6 ui-monospace,monospace;margin-top:8px}
+.logs div{border-top:1px solid var(--line2);padding:3px 0;overflow-wrap:anywhere}
+.logs .at{color:var(--muted);margin-right:8px}.logs .warn{color:var(--warn)}.logs .error{color:var(--err2)}
+table.kv{border-collapse:collapse;width:100%;font-size:13px}
+.kv td{border-top:1px solid var(--line2);padding:4px 8px;vertical-align:top}
+.kv td:first-child{color:var(--muted);white-space:nowrap;width:1%;font-family:ui-monospace,monospace}
+.kv td:last-child{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+.kv a,.logs a{color:var(--accent)}
+.board-controls button,.dialog-actions button{white-space:nowrap}
+dialog{width:min(1100px,95vw);max-height:92vh;border:1px solid var(--field-line);border-radius:14px;background:var(--bg);color:var(--text);padding:20px}
+dialog::backdrop{background:#000b}
+.dialog-head{display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}
+.dialog-actions{display:flex;gap:8px;flex-wrap:wrap}
+dialog h2{font-size:21px}dialog article{margin:12px 0}
+dialog .workflow-steps{height:45vh}dialog .live-preview pre{height:170px;max-height:170px}dialog .agent-preview pre{height:180px;max-height:180px}
+article.flash{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,summary:focus-visible,.workflow-grid:focus-visible{outline:2px solid var(--accent2);outline-offset:-2px}
+[hidden]{display:none!important}
 /* grid */
+.gridwrap{overflow:auto}
 table.grid{border-collapse:separate;border-spacing:3px;font-size:12.5px}
-.grid th{font-weight:600;color:var(--muted);text-align:center;padding:4px 6px;white-space:nowrap;font-size:12px}
-.grid th.lane{text-align:left;position:sticky;left:0;background:var(--bg);z-index:1;padding-right:14px;color:var(--text);font-weight:500;max-width:240px;overflow:hidden;text-overflow:ellipsis}
-.grid th.lane small{color:var(--muted);font-weight:400;margin-left:6px}
-.grid thead th{position:sticky;top:0;background:var(--bg);z-index:2}
-.cell{min-width:68px;max-width:150px;overflow:hidden;text-overflow:ellipsis;height:32px;display:flex;align-items:center;border-radius:6px;padding:0 7px;cursor:pointer;font-family:var(--mono);font-size:11.5px;white-space:nowrap;
-  background:color-mix(in srgb,var(--c) 16%,transparent);border-left:3px solid var(--c);text-align:left}
+.grid th{font-weight:600;color:var(--muted);padding:4px 6px;white-space:nowrap;font-size:12px;text-align:center}
+.grid thead th{position:sticky;top:0;background:var(--bg);z-index:1}
+.grid th.row{text-align:left;position:sticky;left:0;background:var(--bg);color:var(--text);font-weight:500;padding-right:14px;max-width:280px;overflow:hidden;text-overflow:ellipsis;z-index:1}
+.grid th.row small{color:var(--muted);font-weight:400;margin-left:6px}
+.cell{display:flex;align-items:center;gap:5px;min-width:66px;max-width:150px;height:32px;border-radius:6px;padding:0 8px;cursor:pointer;font:11.5px ui-monospace,monospace;white-space:nowrap;
+  background:color-mix(in srgb,var(--c) 16%,transparent);border-left:3px solid var(--c)}
+.cell span.b{overflow:hidden;text-overflow:ellipsis;min-width:0}.cell .n{color:var(--muted);flex:none}
 .cell:hover{outline:1px solid var(--c)}
-.cell.sel{outline:2px solid var(--accent)}
-.cell.s-queued{background:transparent;border:1px dashed var(--line);color:var(--muted);justify-content:center;cursor:default}
-.cell.s-running{animation:breathe 1.2s ease-in-out infinite}
+.cell.c-running{animation:breathe 1.2s ease-in-out infinite}
 @keyframes breathe{50%{background:color-mix(in srgb,var(--c) 32%,transparent)}}
-.cell .n{color:var(--muted);margin-left:4px;flex:none}
-.cell .b{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.cell .ic{flex:none}
-.cell .ic{margin-right:5px}
+.cell.queued{background:transparent;border:1px dashed var(--line);color:var(--muted);justify-content:center;cursor:default}
 .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:14px 0 0}
 /* timeline */
 .tl{position:relative;font-size:12px}
-.tl .axis{position:sticky;top:0;height:22px;margin-left:170px;border-bottom:1px solid var(--line);background:var(--bg);z-index:2}
+.tl .axis{position:sticky;top:0;height:24px;margin-left:190px;border-bottom:1px solid var(--line);background:var(--bg);z-index:1}
 .tl .tick{position:absolute;top:3px;color:var(--muted);font-size:11px;transform:translateX(-50%)}
-.tl .row{display:flex;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent)}
-.tl .rl{width:170px;flex:none;padding:6px 10px 6px 0;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl .row{display:flex;border-bottom:1px solid var(--line2)}
+.tl .rl{width:190px;flex:none;padding:6px 10px 6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl .rl small{color:var(--muted);margin-left:4px}
 .tl .tracks{position:relative;flex:1}
-.tl .bar{position:absolute;height:18px;border-radius:4px;background:color-mix(in srgb,var(--c) 30%,transparent);border:1px solid var(--c);
-  overflow:hidden;white-space:nowrap;font-size:11px;padding:0 4px;line-height:16px;cursor:pointer;min-width:3px}
-.tl .bar.s-running{border-style:dashed}
-.tl .bar.sel{outline:2px solid var(--accent)}
-/* tree */
-.tree details{margin-left:16px}
-.tree summary{cursor:pointer;padding:2px 0;list-style:none}
-.tree summary::-webkit-details-marker{display:none}
-.tree .leaf{margin-left:16px;padding:2px 0 2px 14px;cursor:pointer}
-.tree .nm{cursor:pointer}
-.tree .nm:hover{text-decoration:underline}
-.kind{font-size:11px;color:var(--muted);font-family:var(--mono);margin-left:6px}
-.dur{font-size:11px;color:var(--muted);margin-left:6px;font-family:var(--mono)}
-.tree h3{font-size:13px;margin:14px 0 4px;color:var(--muted);font-weight:600}
-/* drawer */
-#drawer{width:min(520px,100vw);flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;max-height:calc(100vh - 52px);position:sticky;top:52px;display:none}
-#drawer.open{display:block}
-#drawer .dh{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
-#drawer .dh b{font-size:13px;color:var(--muted)}
-.sp{padding:12px 16px 16px;border-bottom:1px solid var(--line)}
-.sp h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.pill{font-size:11px;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 50%,transparent);font-weight:600}
-.meta{color:var(--muted);font-size:12px;font-family:var(--mono)}
-.sp details{margin-top:10px}
-.sp summary{cursor:pointer;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 var(--mono);margin:6px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;max-height:380px;overflow:auto}
-pre.err{border-color:var(--error);color:var(--error)}
-table.kv{border-collapse:collapse;width:100%;margin-top:6px;font-size:12px}
-.kv td{border-top:1px solid var(--line);padding:4px 6px;vertical-align:top}
-.kv td:first-child{color:var(--muted);white-space:nowrap;width:1%;font-family:var(--mono)}
-.kv td:last-child{font-family:var(--mono);overflow-wrap:anywhere}
-.msg{margin-top:6px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.msg .role{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:3px 10px;background:var(--panel2);color:var(--muted)}
-.msg pre{margin:0;border:0;border-radius:0}
-.ev{font-size:12px;font-family:var(--mono);padding:3px 0;border-top:1px solid var(--line)}
-.ev .at{color:var(--muted);margin-right:8px}
-.ev.warn{color:var(--warn)}.ev.error{color:var(--error)}
-.child{font-size:12.5px;padding:3px 0;cursor:pointer}
-.child:hover .nm{text-decoration:underline}
-@media (max-width:820px){main{flex-direction:column}#drawer{width:100%;position:static;max-height:none;border-left:0;border-top:1px solid var(--line)}header{padding:10px 16px}#view{padding:12px 16px 40px}.tl .rl{width:110px}.tl .axis{margin-left:110px}}
+.tl .bar{position:absolute;height:18px;border-radius:4px;background:color-mix(in srgb,var(--c) 30%,transparent);border:1px solid var(--c);overflow:hidden;white-space:nowrap;font-size:11px;padding:0 4px;line-height:16px;cursor:pointer;min-width:3px}
+.tl .bar.c-running{border-style:dashed}
+/* story */
+.story{max-width:1000px}
+.story .line{display:grid;grid-template-columns:90px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line2);cursor:pointer}
+.story .line:hover{background:var(--panel)}
+.story .at{color:var(--muted);font:12px ui-monospace,monospace;padding-top:2px}
+.story .who{font-weight:600;font-size:13px}.story .who small{color:var(--muted);font-weight:400}
+.story .txt{white-space:pre-wrap;color:var(--soft);font-size:14px}
+@media(max-width:700px){main{padding:12px}.body,.top{padding:12px}header{gap:10px;padding:12px}.workflow{flex-basis:88vw}.dialog-head{align-items:start;flex-direction:column}.workflow-steps{height:420px}.tl .rl{width:120px}.tl .axis{margin-left:120px}}
 </style>
 </head>
-<body>
+<body data-agent-view="all">
 <header>
-  <div class="brand"><i id="live"></i>tracelight</div>
-  <select id="runs" aria-label="Run"></select>
-  <label><input type="checkbox" id="follow" checked> follow newest</label>
-  <div class="tabs" role="tablist">
-    <button data-view="grid" class="on">Grid</button><button data-view="timeline">Timeline</button><button data-view="tree">Tree</button>
+  <div><h1>trace<span>light</span></h1><p id="subtitle">Live node monitor · prompts, model streams and step results</p></div>
+  <select id="runs" aria-label="Run"><option value="">Waiting for a run…</option></select>
+  <label><input type="checkbox" id="latest" checked> Follow newest run</label>
+  <label><input type="checkbox" id="follow" checked> Auto-scroll</label>
+  <div class="tabs" role="tablist" aria-label="View">
+    <button role="tab" data-view="board" aria-selected="true">Board</button><button role="tab" data-view="grid" aria-selected="false">Grid</button><button role="tab" data-view="timeline" aria-selected="false">Timeline</button><button role="tab" data-view="story" aria-selected="false">Story</button>
   </div>
-  <div class="spacer"></div>
-  <label><input type="checkbox" id="nested"> nested spans on timeline</label>
-  <button id="theme" title="Toggle light/dark">◐</button>
+  <span class="spacer"></span>
+  <span id="status" role="status">Connecting…</span>
+  <button id="theme" type="button" title="Light / dark" aria-label="Toggle light or dark theme">◐</button>
 </header>
-<div class="summary" id="summary"></div>
+<div id="stats" class="stats"></div>
 <main>
-  <section id="view"><div id="empty">Waiting for runs…</div></section>
-  <aside id="drawer"><div class="dh"><b id="dtitle">Details</b><button id="close" aria-label="Close">✕</button></div><div id="dbody"></div></aside>
+  <div id="empty">Start a run. Each item gets its own workflow card below; shared steps appear above it.<br><br>Record one with <code>tracelight.run(...)</code>, or try <code>tracelight demo</code>.</div>
+  <section id="view-board">
+    <p class="note" id="reasoning-note" hidden>Reasoning shows the text exposed by your model, when available.</p>
+    <details class="shared" id="shared-box" open hidden><summary>Shared steps · before the per-item work <span class="meta" id="shared-count"></span></summary><div id="shared-nodes" class="shared-content"></div></details>
+    <div id="items-section" hidden>
+      <h2 class="section-heading"><span id="agent-heading">All agents · every item</span> <span id="card-count">· waiting for items</span></h2>
+      <div class="board-bar">
+        <label class="agent-picker"><span>Agent</span><select id="agent-select" aria-label="Agent to show across all item cards"><option value="all">All agents</option></select></label>
+        <p class="board-note">Green steps are complete, amber need a look, red failed, outlined are running. Open an item for its full prompts, reasoning and results.</p>
+        <span class="spacer"></span>
+        <button id="previous-items" type="button" aria-label="Scroll to previous items">← Items</button><button id="next-items" type="button" aria-label="Scroll to next items">Items →</button>
+      </div>
+      <div id="workflows" class="workflow-grid" tabindex="0" role="region" aria-label="Item workflows, scroll horizontally"></div>
+    </div>
+    <details class="shared" id="final-box" open hidden><summary>Final steps · after the per-item work</summary><div id="final-nodes" class="shared-content"></div></details>
+  </section>
+  <section id="view-grid" hidden></section>
+  <section id="view-timeline" hidden></section>
+  <section id="view-story" class="story" hidden></section>
 </main>
+<dialog id="focus-dialog"><div class="dialog-head"><h2 id="focus-title"></h2><div class="dialog-actions"><select id="focus-agent" aria-label="Agent view in focus mode"><option value="all">All agents</option></select><button id="previous-focus" type="button">← Previous item</button><button id="next-focus" type="button">Next item →</button><button id="close-focus" type="button">Close focus</button></div></div><div id="focus-content"></div></dialog>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
-const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const ICON = {ok:"✓", warn:"!", error:"✗", running:"●", skipped:"–", queued:"·"};
-const fmtDur = s => s == null ? "" : s < 1 ? `${Math.round(s*1000)} ms` : s < 60 ? `${s.toFixed(s < 10 ? 1 : 0)} s` : `${Math.floor(s/60)}m ${Math.round(s%60)}s`;
+const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; };
+const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} } };
+const itemOf = e => e.item ?? e.hid ?? null;
+const stepLabel = name => String(name ?? "").replaceAll("_", " · ");
 const now = () => Date.now() / 1000;
+const DONEISH = new Set(["done", "warn", "skipped"]);
+const BADGE = {running: "Running", done: "Complete", warn: "Complete · check", failed: "Failed", skipped: "Skipped"};
+const ICON = {running: "●", done: "✓", warn: "!", failed: "✗", skipped: "–"};
+const statusOf = e => e.event === "error" ? "failed" : (e.status === "complete" ? "done" : e.status) || (e.skipped ? "skipped" : "done");
 
-let view = localGet("tl.view") || "grid";
-let S = fresh(null), runList = [], selected = [], drawerKey = "", openState = {}, dirty = true, polling = false;
+let selected = "", offset = 0, view = store.get("tl.view") || "board", agentView = "all", focused = null, lastRunsKey = "", dirty = true;
+let nodes = new Map(), workflows = new Map(), agents = [], runInfo = fresh(), story = [];
+function fresh(){ return {name: null, meta: {}, steps: [], labels: {}, start: null, end: null, status: null, itemStarted: false, runLogs: []}; }
 
-function localGet(k){ try { return localStorage.getItem(k); } catch { return null; } }
-function localSet(k, v){ try { localStorage.setItem(k, v); } catch {} }
-function fresh(id){ return {id, offset:0, info:{meta:{}, status:"running"}, spans:new Map(), lanes:[], stages:[], laneLabels:{}, runEvents:[], t0:null, t1:null, ended:false}; }
-
-// ---- event model ----------------------------------------------------------------
-function addAll(list, items){ for (const x of items || []) if (x != null && !list.includes(x)) list.push(x); }
-function apply(e){
-  const sp = e.id ? S.spans.get(e.id) : null;
-  switch (e.ev){
-    case "run_start":
-      S.info.name = e.name; S.info.meta = e.meta || {}; S.t0 = e.t; addAll(S.stages, e.stages); addAll(S.lanes, e.lanes);
-      Object.assign(S.laneLabels, e.lane_labels || {}); break;
-    case "run_update":
-      addAll(S.stages, e.stages); addAll(S.lanes, e.lanes); Object.assign(S.laneLabels, e.lane_labels || {});
-      if (e.meta) Object.assign(S.info.meta, e.meta); break;
-    case "span_start": {
-      const s = {id:e.id, parent:e.parent, name:e.name, kind:e.kind, lane:e.lane, stage:e.stage, input:e.input,
-                 attrs:e.attrs || {}, t0:e.t, t1:null, status:"running", events:[], children:[], output:null, error:null, v:0};
-      S.spans.set(e.id, s);
-      if (e.parent && S.spans.has(e.parent)) S.spans.get(e.parent).children.push(e.id);
-      if (e.lane != null) addAll(S.lanes, [e.lane]);
-      if (e.stage != null) addAll(S.stages, [e.stage]);
-      if (S.t0 == null) S.t0 = e.t;
-      break; }
-    case "span_update": if (sp){ Object.assign(sp.attrs, e.attrs || {}); sp.v++; } break;
-    case "span_event":
-      if (sp){ sp.events.push(e); sp.v++; } else S.runEvents.push(e); break;
-    case "span_end":
-      if (sp){ sp.status = e.status; sp.t1 = e.t; sp.error = e.error; sp.output = e.output; Object.assign(sp.attrs, e.attrs || {}); sp.v++; }
-      break;
-    case "run_end": S.ended = true; S.t1 = e.t; S.info.status = e.status; break;
+// ---- shared renderers (from the upmc Node Monitor) ------------------------------------
+function section(parent, title, text, cls = ""){ const box = el("section", cls); box.append(el("h3", "", title)); const pre = el("pre", "", text || ""); box.append(pre); parent.append(box); return pre; }
+function readable(parent, value, depth = 0){
+  if (value === null || value === undefined){ parent.append(el("p", "note", "None")); return; }
+  if (typeof value !== "object"){ parent.append(el("p", "summary", String(value))); return; }
+  for (const [key, v] of Object.entries(value)){
+    const label = Array.isArray(value) ? `Item ${Number(key) + 1}` : key.replaceAll("_", " ");
+    const box = el("div"); if (depth){ box.style.marginLeft = "12px"; box.style.borderLeft = "1px solid var(--line)"; box.style.paddingLeft = "12px"; }
+    box.append(el("h3", "", label)); parent.append(box); readable(box, v, depth + 1);
   }
 }
+function messages(parent, msgs){
+  parent.replaceChildren();
+  for (const [i, m] of msgs.entries()){
+    let text = m.content; if (typeof text !== "string") text = JSON.stringify(text, null, 2);
+    try { text = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+    section(parent, `${m.role === "system" ? "System prompt" : m.role === "user" ? "User prompt" : m.role + " message"} · ${i + 1}`, text, "prompt");
+  }
+}
+function duration(seconds){
+  const tenths = Math.floor(Math.max(0, seconds) * 10), hours = Math.floor(tenths / 36000), minutes = Math.floor(tenths / 600) % 60, secs = Math.floor(tenths / 10) % 60;
+  return `${hours ? String(hours).padStart(2, "0") + ":" : ""}${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths % 10}`;
+}
+const short = s => s == null ? "" : s < 1 ? `${Math.round(s * 1000)} ms` : s < 60 ? `${s.toFixed(s < 10 ? 1 : 0)} s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+function linkify(text){ const a = el("span"); const parts = String(text).split(/(https?:\/\/\S+)/); for (const p of parts){ if (/^https?:\/\//.test(p)){ const l = el("a", "", p); l.href = p; l.target = "_blank"; l.rel = "noopener"; a.append(l); } else a.append(p); } return a; }
 
-// ---- polling ------------------------------------------------------------------------
-async function poll(){
-  if (polling || !S.id) return;
-  polling = true;
-  try {
-    for (let i = 0; i < 20; i++){
-      const id = S.id;
-      const r = await fetch(`/api/events?run=${encodeURIComponent(id)}&offset=${S.offset}`);
-      if (!r.ok || id !== S.id) break;
-      const d = await r.json();
-      d.events.forEach(apply);
-      S.offset = d.offset;
-      if (d.events.length) dirty = true;
-      if (!d.more) break;
+// ---- workflows (one card per item) ----------------------------------------------------
+function workflow(item){
+  let w = workflows.get(item);
+  if (w) return w;
+  const panel = el("section", "workflow"), head = el("button", "workflow-head"), title = el("span"), name = el("span", "workflow-title", item),
+        caption = el("span", "workflow-caption", "Waiting for its first step"), status = el("span", "workflow-status", "Queued"),
+        content = el("div", "workflow-content"), steps = el("div", "workflow-steps");
+  const meter = el("div", "workflow-progress"), current = el("p", "progress-caption"), track = el("div", "progress-track"), legend = el("div", "progress-legend"),
+        preview = el("div", "live-preview"), previewLabel = el("h3", "", "Latest activity"), thought = el("pre", "", "Waiting for this item to start…");
+  track.setAttribute("role", "progressbar"); track.setAttribute("aria-label", `${item} workflow completion`); track.setAttribute("aria-valuemin", "0");
+  meter.append(current, track, legend); preview.append(previewLabel, thought);
+  const ap = el("div", "agent-preview"), apMeta = el("p", "agent-preview-meta"), apReason = el("pre"), apOut = el("pre");
+  ap.append(apMeta, el("h3", "", "Model reasoning"), apReason, el("h3", "", "Model output"), apOut);
+  content.append(meter, preview, ap, steps);
+  head.type = "button"; head.setAttribute("aria-haspopup", "dialog"); title.append(name, caption); head.append(title, status); panel.append(head, content);
+  $("#workflows").append(panel);
+  w = {item, panel, head, name, caption, status, content, steps, current, track, legend, thought, previewLabel, apMeta, apReason, apOut,
+       order: [...runInfo.steps], stepAgent: new Map(), states: new Map(), active: new Map(), latest: new Map(), counts: new Map(),
+       last: null, streamId: null, streamChannel: null, activities: new Map(), failed: false};
+  workflows.set(item, w);
+  head.onclick = () => focusWorkflow(w);
+  setTitle(w); renderProgress(w); renderAgentPreview(w);
+  $("#items-section").hidden = false;
+  $("#card-count").textContent = `· ${workflows.size} item${workflows.size === 1 ? "" : "s"}`;
+  return w;
+}
+function setTitle(w){ const lab = runInfo.labels[w.item]; w.name.textContent = lab ? `${w.item} · ${lab}` : w.item; w.head.setAttribute("aria-label", `Open workflow for ${w.name.textContent}`); }
+function inView(w, name){ return agentView === "all" || w.stepAgent.get(name) === agentView; }
+function renderProgress(w){
+  const order = w.order.filter(name => inView(w, name));
+  const agentsHere = [...new Set(w.order.map(n => w.stepAgent.get(n)).filter(Boolean))];
+  w.legend.replaceChildren(...(agentView === "all" ? agentsHere : [agentView, "steps"]).map(l => el("span", "", l)));
+  w.caption.textContent = agentsHere.length ? (agentView === "all" ? `Agents · ${agentsHere.join(" · ")}` : `${agentView} · ${w.item}`) : "Waiting for its first step";
+  const done = order.filter(name => DONEISH.has(w.states.get(name))).length;
+  w.track.replaceChildren(...order.map(name => { const state = w.states.get(name) || "pending", seg = el("span", "progress-step " + state); seg.title = `${stepLabel(name)} · ${state}`; seg.setAttribute("aria-label", seg.title); return seg; }));
+  w.track.setAttribute("aria-valuemax", String(order.length)); w.track.setAttribute("aria-valuenow", String(done));
+  const active = [...w.active.values()].filter(name => inView(w, name)).map(stepLabel);
+  const failed = order.some(name => w.states.get(name) === "failed"), warned = order.some(name => w.states.get(name) === "warn");
+  const last = agentView === "all" ? w.last : order.filter(name => w.states.has(name)).at(-1);
+  const complete = order.length > 0 && done === order.length;
+  const state = failed ? "Failed" : active.length ? `Running · ${active.join(", ")}` : complete ? (warned ? "Complete · check flagged steps" : "Complete") : last ? `Waiting after ${stepLabel(last)}` : "Queued";
+  w.current.textContent = `${done}/${order.length} steps complete · ${state}`; w.track.setAttribute("aria-valuetext", w.current.textContent);
+  w.status.textContent = state; w.panel.classList.toggle("active", active.length > 0); w.panel.classList.toggle("error", failed);
+}
+function progress(e, n){
+  const item = itemOf(e); if (item == null) return; const w = workflow(item);
+  if (e.event === "delta"){
+    if (w.streamId !== e.id || w.streamChannel !== e.channel){ w.thought.textContent = ""; w.streamId = e.id; w.streamChannel = e.channel; }
+    w.previewLabel.textContent = `${stepLabel(n.node)} · ${e.channel === "reasoning" ? "Model reasoning" : "Model output"}`;
+    w.thought.textContent = (w.thought.textContent + (e.text || "")).slice(-6000);
+    if ($("#follow").checked) w.thought.scrollTop = w.thought.scrollHeight;
+    return;
+  }
+  if (e.event === "say"){ w.previewLabel.textContent = `${stepLabel(n.node)} · says`; w.thought.textContent = e.text || ""; return; }
+  if (!["start", "end", "error"].includes(e.event)) return;
+  if (e.event === "start" && !n.counted){
+    n.counted = true;
+    w.latest.set(n.node, n); w.counts.set(n.node, (w.counts.get(n.node) || 0) + 1);
+    if (n.agent) w.stepAgent.set(n.node, n.agent);
+    if (!w.order.includes(n.node)){ const index = w.last ? w.order.indexOf(w.last) + 1 : w.order.length; w.order.splice(index, 0, n.node); }
+    const index = w.order.indexOf(n.node);
+    if (DONEISH.has(w.states.get(n.node)) || w.states.get(n.node) === "failed"){ // a retry: later steps of this agent run again
+      for (const name of w.order.slice(index)) if (w.stepAgent.get(name) === n.agent) w.states.delete(name);
     }
-  } catch {}
-  polling = false;
-}
-async function loadRuns(){
-  try {
-    const r = await fetch("/api/runs"); runList = await r.json();
-  } catch { return; }
-  const sel = $("#runs"), cur = S.id;
-  sel.innerHTML = runList.map(r => `<option value="${esc(r.id)}">${r.finished ? "" : "● "}${esc(r.name)} · ${new Date(r.started*1000).toLocaleString()}</option>`).join("");
-  const hashRun = new URLSearchParams(location.hash.slice(1)).get("run");
-  let want = cur;
-  if (hashRun && !cur && runList.some(r => r.id === hashRun)) { want = hashRun; $("#follow").checked = false; }
-  if ($("#follow").checked && runList.length) want = runList[0].id;
-  if (!want && runList.length) want = runList[0].id;
-  if (want) sel.value = want;
-  if (want && want !== cur) select(want);
-  $("#live").className = runList.length && !runList[0].finished ? "live" : "";
-}
-function select(id){
-  S = fresh(id); selected = []; drawerKey = ""; dirty = true;
-  history.replaceState(null, "", `#run=${encodeURIComponent(id)}`);
-  closeDrawer(); poll();
+    w.active.set(e.id, n.node); w.states.set(n.node, "running");
+    w.previewLabel.textContent = `${stepLabel(n.node)} · Current step`;
+    w.thought.textContent = n.model ? `Waiting for ${n.model} to stream…` : `Running ${stepLabel(n.node)}…`; w.streamId = null; w.streamChannel = null;
+  }
+  if (e.event === "end" || e.event === "error"){
+    w.active.delete(e.id); w.states.set(n.node, statusOf(e)); w.last = n.node;
+    if (e.event === "error"){ w.thought.textContent = e.error || "Step failed"; }
+    else if (!n.hasStream && (e.detail || typeof e.output === "string")){ w.previewLabel.textContent = `${stepLabel(n.node)} · Latest result`; w.thought.textContent = e.detail || e.output; }
+  }
+  renderProgress(w);
 }
 
-// ---- rendering ----------------------------------------------------------------------
-function spanDur(s){ return (s.t1 ?? (S.ended ? S.t1 : now())) - s.t0; }
-function cellSpans(){
-  const m = new Map();
-  for (const s of S.spans.values()) if (s.stage != null){
-    const k = `${s.lane ?? ""}\u0000${s.stage}`;
-    (m.get(k) || m.set(k, []).get(k)).push(s);
+// ---- agent view --------------------------------------------------------------------------
+function addAgent(agent){
+  if (!agent || agents.includes(agent)) return;
+  agents.push(agent);
+  for (const s of [$("#agent-select"), $("#focus-agent")]) s.add(new Option(agent, agent));
+}
+function applyAgentFilter(n){ n.card.hidden = agentView !== "all" && n.item != null && n.agent !== agentView; }
+function recordAgentActivity(e, n){
+  const item = itemOf(e); if (item == null || !n.agent) return;
+  const w = workflow(item);
+  let a = w.activities.get(n.agent);
+  if (!a){ a = {model: null, callId: null, reasoning: "", output: "", ended: false}; w.activities.set(n.agent, a); }
+  if ((e.event === "start" && n.model) || e.event === "request"){ if (a.callId !== e.id || e.event === "request") Object.assign(a, {callId: e.id, reasoning: "", output: "", ended: false}); if (e.model) a.model = e.model; }
+  if (e.event === "delta"){
+    if (a.callId !== e.id){ Object.assign(a, {callId: e.id, reasoning: "", output: "", ended: false}); if (n.model) a.model = n.model; }
+    if (e.channel === "reasoning") a.reasoning = (a.reasoning + (e.text || "")).slice(-12000); else a.output = (a.output + (e.text || "")).slice(-12000);
   }
-  return m;
+  if ((e.event === "end" || e.event === "error") && a.callId === e.id){ a.ended = true; if (!a.output) a.output = (e.fixture || (typeof e.output === "string" ? e.output : "") || "").slice(-12000); }
+  if (agentView !== "all") renderAgentPreview(w);
 }
-function rollup(list){
-  if (list.some(s => s.status === "running")) return "running";
-  return list[list.length - 1].status;
+function renderAgentPreview(w){
+  if (agentView === "all") return;
+  const a = w.activities.get(agentView);
+  w.apMeta.textContent = a ? `${agentView} · ${a.model || "No model call yet"} · latest model call; open a step for the full stream` : `${agentView} · waiting for this agent`;
+  w.apReason.textContent = a?.reasoning || (a?.ended ? "No separate reasoning was supplied for this model call." : "Waiting for this agent’s exposed reasoning…");
+  w.apOut.textContent = a?.output || "Waiting for this agent’s model output…";
+  if ($("#follow").checked){ w.apReason.scrollTop = w.apReason.scrollHeight; w.apOut.scrollTop = w.apOut.scrollHeight; }
 }
-function counts(){
-  const c = {running:0, ok:0, warn:0, error:0, skipped:0}, kinds = {}; let tok = 0, cached = 0;
-  for (const s of S.spans.values()){
-    c[s.status] = (c[s.status] || 0) + 1; kinds[s.kind] = (kinds[s.kind] || 0) + 1;
-    tok += (+s.attrs.prompt_tokens || 0) + (+s.attrs.completion_tokens || 0);
-    if (s.attrs.cached === true || s.attrs.cache === "hit") cached++;
+function setAgentView(v){
+  agentView = v === "all" || agents.includes(v) ? v : "all";
+  document.body.dataset.agentView = agentView; $("#agent-select").value = agentView; $("#focus-agent").value = agentView;
+  $("#agent-heading").textContent = agentView === "all" ? "All agents · every item" : `${agentView} · every item`;
+  for (const n of nodes.values()) applyAgentFilter(n);
+  for (const w of workflows.values()){ renderProgress(w); renderAgentPreview(w); }
+}
+
+// ---- focus dialog --------------------------------------------------------------------------
+function focusWorkflow(w, nodeId){
+  restoreFocus(); focused = w;
+  $("#focus-title").textContent = w.name.textContent; $("#focus-content").append(w.content);
+  if (!$("#focus-dialog").open) $("#focus-dialog").showModal();
+  if (nodeId) revealNode(nodeId);
+}
+function restoreFocus(){ if (focused){ focused.panel.append(focused.content); focused = null; } }
+function navigateFocus(d){ const all = [...workflows.values()], i = all.indexOf(focused); if (i >= 0){ const next = all[(i + d + all.length) % all.length]; focusWorkflow(next); next.panel.scrollIntoView({block: "nearest", inline: "nearest"}); } }
+function revealNode(id){
+  const n = nodes.get(id); if (!n) return;
+  if (n.card.hidden) setAgentView("all");
+  n.details.open = true; n.card.scrollIntoView({block: "start", behavior: "smooth"});
+  n.card.classList.add("flash"); setTimeout(() => n.card.classList.remove("flash"), 1500);
+}
+function openNode(id){
+  const n = nodes.get(id); if (!n) return;
+  if (n.item != null) { focusWorkflow(workflow(n.item), id); return; }
+  setView("board"); revealNode(id);
+}
+
+// ---- node cards ----------------------------------------------------------------------------
+function updateTimer(n, t = now()){
+  const elapsed = Math.max(0, (n.end ?? t) - n.start), state = n.end === null ? "Elapsed" : "Duration";
+  n.timer.textContent = duration(elapsed); n.timer.title = `${state}: ${elapsed.toFixed(1)} seconds`;
+}
+setInterval(() => { const t = now(); for (const n of nodes.values()) if (n.end === null) updateTimer(n, t); }, 100);
+function create(e){
+  const item = itemOf(e);
+  const card = el("article", "active"), details = el("details", "node-details"), top = el("summary", "top"), body = el("div", "body"),
+        badge = el("span", "badge", "Running"), timer = el("span", "step-timer", "00:00.0");
+  top.append(el("h2", "", stepLabel(e.node)), el("span", "meta", [e.agent, item].filter(v => v != null).join(" / ")), timer, badge);
+  const meta = el("p", "meta", e.model ? `Model: ${e.model}` : "Deterministic step · no model call"); body.append(meta);
+  const desc = el("div", "summary"); body.append(desc);
+  const prompts = el("div"); body.append(prompts);
+  details.append(top, body); card.append(details);
+  let target;
+  if (item != null){ target = workflow(item).steps; runInfo.itemStarted = true; }
+  else if (runInfo.itemStarted || e.section === "final"){ target = $("#final-nodes"); $("#final-box").hidden = false; }
+  else { target = $("#shared-nodes"); $("#shared-box").hidden = false; }
+  target.append(card);
+  const n = {id: e.id, node: e.node, agent: e.agent ?? null, item, model: e.model ?? null, card, details, body, badge, meta, desc, prompts, timer, channels: {},
+             start: Number.isFinite(e.time) ? e.time : now(), end: null, status: "running", requests: 0, usage: null, logs: null, attrs: {}, hasStream: false, counted: false};
+  updateTimer(n); nodes.set(e.id, n); addAgent(n.agent); applyAgentFilter(n);
+  if (item == null) $("#shared-count").textContent = `· ${$("#shared-nodes").children.length} step(s)`;
+  return n;
+}
+function logLine(n, e){
+  if (!n.logs){ n.logs = el("div", "logs"); const h = el("h3", "", "Log"); n.body.append(h, n.logs); }
+  const row = el("div", e.level || ""); row.append(el("span", "at", `+${duration(e.time - n.start)}`), linkify(e.msg || ""));
+  const extra = Object.entries(e.attrs || {}).map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" ");
+  if (extra){ row.append(" "); const m = el("span", "meta"); m.append(linkify(extra)); row.append(m); }
+  n.logs.append(row);
+}
+function attrsTable(n, attrs){
+  const rows = Object.entries(attrs || {}).filter(([k, v]) => k !== "badge" && v !== null && v !== undefined);
+  if (!rows.length) return;
+  const box = el("details"); box.open = true; box.append(el("summary", "", "Attributes"));
+  const t = el("table", "kv");
+  for (const [k, v] of rows){ const tr = el("tr"); tr.append(el("td", "", k)); const td = el("td"); td.append(linkify(typeof v === "object" ? JSON.stringify(v) : String(v))); tr.append(td); t.append(tr); }
+  box.append(t); n.body.append(box);
+}
+function finish(n, e){
+  n.end = Number.isFinite(e.time) ? e.time : now(); updateTimer(n);
+  n.status = statusOf(e);
+  n.attrs = e.attrs || {};
+  n.card.classList.remove("active"); n.card.classList.add("s-" + n.status); n.badge.textContent = BADGE[n.status] || n.status;
+  n.desc.textContent = e.detail || e.error || n.desc.textContent;
+  if (e.error) section(n.body, "Error", e.error, "err");
+  attrsTable(n, e.attrs);
+  let answered = false;
+  if (n.channels.output){ try { const value = JSON.parse(n.channels.output.textContent); const f = el("div"); f.append(el("h3", "", "Model answer")); readable(f, value); n.body.append(f); n.channels.output.parentElement.hidden = true; } catch {} answered = true; }
+  if (!answered && e.output != null){
+    if (typeof e.output === "string") section(n.body, n.model ? "Model output" : "Output", e.output);
+    else { const d = el("details"); d.open = true; d.append(el("summary", "", "Output")); readable(d, e.output); n.body.append(d); }
   }
-  return {c, kinds, tok, cached};
+  if (e.result !== undefined && e.result !== null){ const d = el("details"); d.append(el("summary", "", "Step results")); readable(d, e.result); n.body.append(d); }
+  n.body.append(el("p", "timing", `Duration: ${duration(Math.max(0, n.end - n.start))} · ${Math.max(0, Math.round((n.end - n.start) * 1000))} ms`));
+  if (n.channels.output && !n.channels.reasoning) section(n.body, "Model reasoning", "No separate reasoning stream was supplied by this model.");
+  if (e.fixture) section(n.body, "Fixture output", e.fixture);
+  if (e.detail || e.error) story.push({t: n.end, n, text: e.error || e.detail, status: n.status});
 }
-function renderSummary(){
-  if (!S.id){ $("#summary").innerHTML = ""; return; }
-  const {c, kinds, tok, cached} = counts();
-  const el = S.t0 ? fmtDur((S.ended ? S.t1 : now()) - S.t0) : "";
-  const st = S.ended ? S.info.status : "running";
-  const stLabel = !S.ended ? "running" : st === "ok" ? "finished" : st === "warn" ? "finished with errors" : st === "error" ? "failed" : st;
-  const meta = Object.entries(S.info.meta || {})
-    .map(([k, v]) => `<span class="chip">${esc(k)} <b>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</b></span>`).join("");
-  $("#summary").innerHTML =
-    `<h1>${esc(S.info.name || S.id)}</h1>
-     <span class="chip s-${st}"><span class="dot"></span><b>${esc(stLabel)}</b> ${esc(el)}</span>
-     ${["running","ok","warn","error","skipped"].filter(k => c[k]).map(k => `<span class="chip s-${k}"><span class="dot"></span><b>${c[k]}</b> ${k}</span>`).join("")}
-     ${Object.entries(kinds).map(([k, n]) => `<span class="chip"><b>${n}</b> ${esc(k)}</span>`).join("")}
-     ${cached ? `<span class="chip"><b>${cached}</b> cached</span>` : ""}
-     ${tok ? `<span class="chip"><b>${tok.toLocaleString()}</b> tokens</span>` : ""}
-     ${meta}`;
+function consume(e){
+  switch (e.event){
+    case "run": runInfo.name = e.name; runInfo.meta = e.meta || {}; runInfo.start = e.time;
+      for (const s of e.steps || []) if (!runInfo.steps.includes(s)) runInfo.steps.push(s);
+      Object.assign(runInfo.labels, e.labels || {}); for (const it of e.items || []) workflow(it);
+      $("#subtitle").textContent = e.name; return;
+    case "items": for (const s of e.steps || []) if (!runInfo.steps.includes(s)){ runInfo.steps.push(s); for (const w of workflows.values()) if (!w.order.includes(s)) w.order.push(s); }
+      Object.assign(runInfo.labels, e.labels || {}); for (const it of e.items || []) workflow(it);
+      for (const k of Object.keys(e.labels || {})) if (workflows.has(k)) setTitle(workflows.get(k));
+      return;
+    case "run_end": runInfo.end = e.time; runInfo.status = e.status; return;
+  }
+  if (runInfo.start == null && Number.isFinite(e.time)) runInfo.start = e.time;
+  if (!e.id){ if (e.event === "log"){ runInfo.runLogs.push(e); story.push({t: e.time, n: null, text: e.msg, status: e.level === "warn" ? "warn" : e.level === "error" ? "failed" : "done"}); } return; }
+  $("#empty").hidden = true;
+  const n = nodes.get(e.id) || create(e);
+  if (itemOf(e) == null && n.item != null) e.item = n.item; // older files only identify the node on its first event
+  if (e.node == null) e.node = n.node;
+  if (e.agent == null) e.agent = n.agent;
+  if (e.model && !n.model){ n.model = e.model; }
+  if (e.event === "start" || e.event === "messages"){
+    if (e.messages?.length) messages(n.prompts, e.messages);
+    if (e.model) n.meta.textContent = `Model: ${e.model}`;
+    if (e.inputs !== undefined){ const box = el("details"); box.append(el("summary", "", "Step inputs")); readable(box, e.inputs); n.body.append(box); }
+  }
+  recordAgentActivity(e, n); progress(e, n);
+  if (e.event === "end" && Array.isArray(e.result?.cards)){ // upmc: grading creates one card per idea
+    for (const c of e.result.cards) if (c && c.id != null){ const lab = c.mechanism || c.title || c.name; if (lab) runInfo.labels[c.id] = lab; setTitle(workflow(c.id)); }
+  }
+  if (e.event === "inputs"){ const box = el("details"); box.append(el("summary", "", "Step inputs")); readable(box, e.inputs); n.body.append(box); }
+  if (e.event === "request"){
+    n.requests++; n.model = e.model || n.model; n.meta.textContent = `Model: ${n.model}`;
+    const box = el("details"); box.className = "request"; box.append(el("summary", "", `Request ${n.requests} · exact messages${e.response_format ? " and response schema" : ""}`));
+    const p = el("div"); messages(p, e.messages || []); if (e.response_format) section(p, "Response format", JSON.stringify(e.response_format, null, 2));
+    if (e.params && Object.keys(e.params).length) section(p, "Parameters", JSON.stringify(e.params, null, 2));
+    box.append(p); n.body.append(box); messages(n.prompts, e.messages || []);
+  }
+  if (e.event === "delta"){
+    if (!n.hasStream){ n.details.open = true; n.hasStream = true; $("#reasoning-note").hidden = false; }
+    const key = e.channel === "reasoning" ? "reasoning" : "output";
+    if (!n.channels[key]) n.channels[key] = section(n.body, key === "reasoning" ? "Model reasoning · live" : "Model output · live", "");
+    n.channels[key].textContent += e.text || ""; if ($("#follow").checked) n.channels[key].scrollTop = n.channels[key].scrollHeight;
+  }
+  if (e.event === "response"){
+    n.usage = e.usage || null;
+    n.desc.textContent = `Response finished · ${e.finish_reason ?? "?"}`;
+    if (e.usage) n.desc.textContent += ` · ${e.usage.prompt_tokens ?? e.usage.input_tokens ?? 0} input / ${e.usage.completion_tokens ?? e.usage.output_tokens ?? 0} output tokens`;
+  }
+  if (e.event === "log") logLine(n, e);
+  if (e.event === "say"){ const s = el("div", "say"); s.append(el("b", "", e.who || stepLabel(n.node))); s.append(e.text || ""); n.body.append(s); story.push({t: e.time, n, text: e.text, status: "say"}); }
+  if (e.event === "end" || e.event === "error") finish(n, e);
+  dirty = true;
 }
+
+// ---- stats bar -----------------------------------------------------------------------------
+function renderStats(){
+  if (!selected){ $("#stats").replaceChildren(); return; }
+  const c = {running: 0, done: 0, warn: 0, failed: 0, skipped: 0}; let tokIn = 0, tokOut = 0, models = 0, cached = 0;
+  for (const n of nodes.values()){
+    c[n.status] = (c[n.status] || 0) + 1;
+    if (n.model || n.requests) models++;
+    if (n.usage){ tokIn += +(n.usage.prompt_tokens ?? n.usage.input_tokens ?? 0); tokOut += +(n.usage.completion_tokens ?? n.usage.output_tokens ?? 0); }
+    tokIn += +(n.attrs.prompt_tokens || 0); tokOut += +(n.attrs.completion_tokens || 0);
+    if (n.attrs.cached === true) cached++;
+  }
+  const ended = runInfo.end != null, t1 = ended ? runInfo.end : now();
+  const st = ended ? (runInfo.status === "done" ? "finished" : runInfo.status === "warn" ? "finished with errors" : runInfo.status) : "running";
+  const cls = ended ? (runInfo.status === "done" ? "c-done" : runInfo.status === "warn" ? "c-warn" : "c-failed") : "c-running";
+  const parts = [];
+  parts.push(`<h2>${esc(runInfo.name || selected)}</h2>`);
+  if (runInfo.start) parts.push(`<span class="chip ${cls}"><span class="dot"></span><b>${st}</b> ${short(t1 - runInfo.start)}</span>`);
+  parts.push(`<span class="chip"><b>${workflows.size}</b> items</span><span class="chip"><b>${nodes.size}</b> steps</span>`);
+  for (const k of ["running", "done", "warn", "failed", "skipped"]) if (c[k]) parts.push(`<span class="chip c-${k}"><span class="dot"></span><b>${c[k]}</b> ${k === "done" ? "complete" : k}</span>`);
+  if (models) parts.push(`<span class="chip"><b>${models}</b> model steps</span>`);
+  if (tokIn || tokOut) parts.push(`<span class="chip"><b>${tokIn.toLocaleString()}</b> in / <b>${tokOut.toLocaleString()}</b> out tokens</span>`);
+  if (cached) parts.push(`<span class="chip"><b>${cached}</b> cached</span>`);
+  for (const [k, v] of Object.entries(runInfo.meta || {})) parts.push(`<span class="chip">${esc(k)} <b>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</b></span>`);
+  $("#stats").innerHTML = parts.join("");
+}
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+// ---- grid ----------------------------------------------------------------------------------
+function allSteps(){ const out = [...runInfo.steps]; for (const w of workflows.values()) for (const s of w.order) if (!out.includes(s)) out.push(s); return out; }
 function renderGrid(){
-  const cells = cellSpans();
-  if (!S.stages.length || !cells.size) return renderTimeline(true);
-  const lanes = [...S.lanes];
-  if ([...S.spans.values()].some(s => s.stage != null && s.lane == null)) lanes.push("");
-  let h = `<table class="grid"><thead><tr><th class="lane"></th>${S.stages.map(st => `<th>${esc(st)}</th>`).join("")}</tr></thead><tbody>`;
-  for (const lane of lanes){
-    const label = S.laneLabels[lane];
-    h += `<tr><th class="lane" title="${esc(lane)}">${esc(lane || "(no lane)")}${label ? `<small>${esc(label)}</small>` : ""}</th>`;
-    for (const st of S.stages){
-      const list = cells.get(`${lane}\u0000${st}`);
-      if (!list){ h += `<td><div class="cell s-queued">${S.ended ? "" : ICON.queued}</div></td>`; continue; }
-      const status = rollup(list), last = list[list.length - 1];
-      const badge = last.attrs.badge ?? (last.t1 ? fmtDur(spanDur(last)) : "");
-      const ids = list.map(s => s.id).join(",");
-      const isSel = selected.length && list.some(s => selected.includes(s.id));
-      const tip = list.map(s => `${s.name}: ${s.status} ${fmtDur(spanDur(s))}${s.error ? " — " + s.error : ""}`).join("\n");
-      h += `<td><div class="cell s-${status}${isSel ? " sel" : ""}" data-ids="${ids}" title="${esc(tip)}"><span class="ic">${ICON[status]}</span><span class="b">${esc(badge)}</span>${list.length > 1 ? `<span class="n">×${list.length}</span>` : ""}</div></td>`;
+  const box = $("#view-grid");
+  if (!workflows.size){ box.innerHTML = `<p class="note">No per-item steps yet. Shared steps are on the Board.</p>`; return; }
+  const steps = allSteps(), ended = runInfo.end != null;
+  let h = `<div class="gridwrap"><table class="grid"><thead><tr><th class="row"></th>${steps.map(s => `<th>${esc(stepLabel(s))}</th>`).join("")}</tr></thead><tbody>`;
+  for (const w of workflows.values()){
+    const lab = runInfo.labels[w.item];
+    h += `<tr><th class="row" title="${esc(w.item)}">${esc(w.item)}${lab ? `<small>${esc(lab)}</small>` : ""}</th>`;
+    for (const s of steps){
+      const n = w.latest.get(s);
+      if (!n){ h += `<td><div class="cell queued">${ended ? "" : "·"}</div></td>`; continue; }
+      const k = w.counts.get(s) || 1;
+      const txt = n.attrs.badge ?? (n.end === null ? duration(now() - n.start) : short(n.end - n.start));
+      h += `<td><div class="cell c-${n.status}" data-node="${n.id}" title="${esc(`${stepLabel(s)} · ${BADGE[n.status] || n.status}${n.desc.textContent ? " · " + n.desc.textContent : ""}`)}"><span>${ICON[n.status] || ""}</span><span class="b">${esc(txt)}</span>${k > 1 ? `<span class="n">×${k}</span>` : ""}</div></td>`;
     }
     h += "</tr>";
   }
-  h += `</tbody></table>${legend()}`;
-  $("#view").innerHTML = h;
+  box.innerHTML = h + `</tbody></table></div>${legend()}<p class="note">Click a cell to open that step in its item's focus view. ×n = the step ran n times (retry or revision).</p>`;
 }
-function legend(){
-  return `<div class="legend">${["running","ok","warn","error","skipped"].map(k => `<span class="s-${k}"><span class="dot"></span>${k}</span>`).join("")}<span>· queued</span><span>×n = repeated step (retry / revision)</span><span>cell text = the step's badge or duration</span></div>`;
-}
-function renderTimeline(fallback){
-  const nested = $("#nested").checked;
-  const spans = [...S.spans.values()].filter(s => nested || s.stage != null || !s.parent || !S.spans.has(s.parent));
-  if (!spans.length){ $("#view").innerHTML = `<div id="empty">No steps recorded yet.</div>`; return; }
-  const T0 = S.t0 ?? Math.min(...spans.map(s => s.t0));
-  const T1 = Math.max(S.ended ? S.t1 : now(), ...spans.map(s => s.t1 || 0)) ;
-  const span = Math.max(T1 - T0, 0.001);
-  const lanes = [...S.lanes]; for (const s of spans) if (!lanes.includes(s.lane ?? "")) lanes.push(s.lane ?? "");
-  const step = niceStep(span / 8);
-  let ticks = ""; for (let t = 0; t <= span; t += step) ticks += `<span class="tick" style="left:${t/span*100}%">${fmtDur(t)}</span>`;
-  let rows = "";
-  for (const lane of lanes){
-    const mine = spans.filter(s => (s.lane ?? "") === lane).sort((a, b) => a.t0 - b.t0);
-    if (!mine.length) continue;
+function legend(){ return `<div class="legend">${["running", "done", "warn", "failed", "skipped"].map(k => `<span class="c-${k}"><span class="dot"></span>${k === "done" ? "complete" : k}</span>`).join("")}</div>`; }
+
+// ---- timeline ------------------------------------------------------------------------------
+function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1e-3)))); for (const m of [1, 2, 5, 10]) if (m * p >= x) return m * p; return 10 * p; }
+function renderTimeline(){
+  const box = $("#view-timeline"); const all = [...nodes.values()];
+  if (!all.length){ box.innerHTML = `<p class="note">No steps yet.</p>`; return; }
+  const T0 = runInfo.start ?? Math.min(...all.map(n => n.start)), T1 = Math.max(runInfo.end ?? now(), ...all.map(n => n.end || 0));
+  const span = Math.max(T1 - T0, 0.001), stepT = niceStep(span / 8);
+  let ticks = ""; for (let t = 0; t <= span; t += stepT) ticks += `<span class="tick" style="left:${t / span * 100}%">${short(t)}</span>`;
+  const rows = [["Shared", all.filter(n => n.item == null)], ...[...workflows.values()].map(w => [w.item, all.filter(n => n.item === w.item)])];
+  let h = "";
+  for (const [label, list] of rows){
+    if (!list.length) continue;
+    list.sort((a, b) => a.start - b.start);
     const ends = []; let bars = "";
-    for (const s of mine){
-      const end = s.t1 ?? (S.ended ? S.t1 : now());
-      let tr = ends.findIndex(e => e <= s.t0); if (tr < 0){ tr = ends.length; ends.push(0); } ends[tr] = end;
-      const left = (s.t0 - T0) / span * 100, width = Math.max((end - s.t0) / span * 100, 0.15);
-      bars += `<div class="bar s-${s.status}${selected.includes(s.id) ? " sel" : ""}" data-ids="${s.id}" style="left:${left}%;width:${width}%;top:${4 + tr*22}px" title="${esc(`${s.name} (${s.kind}) ${s.status} ${fmtDur(end - s.t0)}`)}">${esc(s.stage && s.stage !== s.name ? `${s.stage}: ${s.name}` : s.name)}</div>`;
+    for (const n of list){
+      const end = n.end ?? (runInfo.end ?? now());
+      let tr = ends.findIndex(x => x <= n.start); if (tr < 0){ tr = ends.length; ends.push(0); } ends[tr] = end;
+      bars += `<div class="bar c-${n.status}" data-node="${n.id}" style="left:${(n.start - T0) / span * 100}%;width:${Math.max((end - n.start) / span * 100, .15)}%;top:${4 + tr * 22}px" title="${esc(`${stepLabel(n.node)} · ${n.agent ?? ""} · ${short(end - n.start)}`)}">${esc(stepLabel(n.node))}</div>`;
     }
-    rows += `<div class="row"><div class="rl" title="${esc(lane)}">${esc(lane || "(no lane)")}${S.laneLabels[lane] ? ` <span class="kind">${esc(S.laneLabels[lane])}</span>` : ""}</div><div class="tracks" style="height:${8 + ends.length*22}px">${bars}</div></div>`;
+    const lab = runInfo.labels[label];
+    h += `<div class="row"><div class="rl" title="${esc(label)}">${esc(label)}${lab ? `<small>${esc(lab)}</small>` : ""}</div><div class="tracks" style="height:${8 + ends.length * 22}px">${bars}</div></div>`;
   }
-  $("#view").innerHTML = `${fallback ? `<p class="meta">No lane/stage layout in this run, showing the timeline.</p>` : ""}<div class="tl"><div class="axis">${ticks}</div>${rows}</div>${legend()}`;
-}
-function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(x))); for (const m of [1, 2, 5, 10]) if (m*p >= x) return m*p; return 10*p; }
-function renderTree(){
-  const roots = [...S.spans.values()].filter(s => !s.parent || !S.spans.has(s.parent));
-  if (!roots.length){ $("#view").innerHTML = `<div id="empty">No steps recorded yet.</div>`; return; }
-  const node = s => {
-    const head = `<span class="s-${s.status}"><span class="dot"></span></span><span class="nm" data-ids="${s.id}">${esc(s.name)}</span><span class="kind">${esc(s.kind)}${s.stage ? " · " + esc(s.stage) : ""}</span><span class="dur">${fmtDur(spanDur(s))}</span>${s.attrs.badge ? `<span class="kind">${esc(s.attrs.badge)}</span>` : ""}`;
-    if (!s.children.length) return `<div class="leaf">${head}</div>`;
-    const key = "t:" + s.id;
-    return `<details data-key="${key}"${openState[key] ? " open" : ""}><summary>▸ ${head}</summary>${s.children.map(id => node(S.spans.get(id))).join("")}</details>`;
-  };
-  const byLane = new Map(); for (const r of roots){ const l = r.lane ?? ""; (byLane.get(l) || byLane.set(l, []).get(l)).push(r); }
-  let h = '<div class="tree">';
-  for (const [lane, list] of byLane) h += `<h3>${esc(lane || "(no lane)")}${S.laneLabels[lane] ? " · " + esc(S.laneLabels[lane]) : ""}</h3>${list.map(node).join("")}`;
-  if (S.runEvents.length) h += `<h3>run events</h3>${S.runEvents.map(evLine).join("")}`;
-  $("#view").innerHTML = h + "</div>";
+  box.innerHTML = `<div class="tl"><div class="axis">${ticks}</div>${h}</div>${legend()}<p class="note">Where the time goes: parallel steps stack; dashed bars are still running. Click a bar to open the step.</p>`;
 }
 
-// ---- drawer -------------------------------------------------------------------------
-function show(v){
-  if (v == null || v === "") return `<pre class="meta">(empty)</pre>`;
-  if (Array.isArray(v) && v.length && v.every(m => m && typeof m === "object" && "role" in m && "content" in m))
-    return v.map(m => `<div class="msg"><div class="role">${esc(m.role)}</div><pre>${esc(typeof m.content === "string" ? m.content : JSON.stringify(m.content, null, 2))}</pre></div>`).join("");
-  if (Array.isArray(v) && v.length === 1 && Array.isArray(v[0])) return show(v[0]);
-  return `<pre>${esc(typeof v === "string" ? v : JSON.stringify(v, null, 2))}</pre>`;
-}
-function evLine(e){
-  const lvl = (e.attrs || {}).level || "";
-  const rest = Object.entries(e.attrs || {}).filter(([k]) => k !== "level").map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" ");
-  return `<div class="ev ${esc(lvl)}"><span class="at">+${fmtDur(e.t - (S.t0 ?? e.t))}</span>${esc(e.msg)} ${rest ? `<span class="meta">${esc(rest)}</span>` : ""}</div>`;
-}
-function section(spanId, name, inner, open){
-  const key = `${spanId}:${name}`, isOpen = key in openState ? openState[key] : open;
-  return `<details data-key="${key}"${isOpen ? " open" : ""}><summary>${esc(name)}</summary>${inner}</details>`;
-}
-function renderDrawer(){
-  if (!selected.length) return;
-  const spans = selected.map(id => S.spans.get(id)).filter(Boolean);
-  const key = spans.map(s => s.id + ":" + s.v + ":" + s.status + ":" + s.children.length).join("|");
-  if (key === drawerKey) return;
-  drawerKey = key;
-  const body = $("#dbody"), scroll = body.parentElement.scrollTop;
-  const first = spans[0];
-  $("#dtitle").textContent = spans.length > 1 ? `${first.lane ?? ""} · ${first.stage ?? first.name} · ${spans.length} attempts` : `${first.lane ?? ""}${first.stage ? " · " + first.stage : ""}`;
-  body.innerHTML = spans.map((s, i) => {
-    const attrs = Object.entries(s.attrs).filter(([k, v]) => k !== "badge" && v !== null && v !== undefined);
-    const parts = [
-      `<h2>${spans.length > 1 ? `<span class="meta">#${i+1}</span>` : ""}${esc(s.name)} <span class="pill s-${s.status}">${esc(s.status)}</span></h2>`,
-      `<div class="meta">${esc(s.kind)} · started +${fmtDur(s.t0 - (S.t0 ?? s.t0))} · ${fmtDur(spanDur(s))}${s.t1 ? "" : " so far"}</div>`,
-    ];
-    if (s.error) parts.push(`<pre class="err">${esc(s.error)}</pre>`);
-    if (attrs.length) parts.push(section(s.id, "attributes", `<table class="kv">${attrs.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${linkify(typeof v === "object" ? JSON.stringify(v) : String(v))}</td></tr>`).join("")}</table>`, true));
-    if (s.input != null) parts.push(section(s.id, "input", show(s.input), s.kind === "llm" ? false : true));
-    if (s.output != null) parts.push(section(s.id, "output", show(s.output), true));
-    if (s.events.length) parts.push(section(s.id, `events (${s.events.length})`, s.events.map(evLine).join(""), true));
-    if (s.children.length) parts.push(section(s.id, `steps inside (${s.children.length})`, s.children.map(id => {
-      const c = S.spans.get(id);
-      return `<div class="child" data-ids="${c.id}"><span class="s-${c.status}"><span class="dot"></span></span><span class="nm">${esc(c.name)}</span><span class="kind">${esc(c.kind)}</span><span class="dur">${fmtDur(spanDur(c))}</span>${c.attrs.badge ? `<span class="kind">${esc(c.attrs.badge)}</span>` : ""}</div>`;
-    }).join(""), true));
-    if (s.parent && S.spans.has(s.parent)) parts.push(`<div class="child" data-ids="${s.parent}">↑ <span class="nm">part of ${esc(S.spans.get(s.parent).name)}</span></div>`);
-    return `<div class="sp">${parts.join("")}</div>`;
+// ---- story ---------------------------------------------------------------------------------
+function renderStory(){
+  const box = $("#view-story");
+  if (!story.length){ box.innerHTML = `<p class="note">The story fills in as steps finish (their one-line results) and as nodes narrate with <code>node.say(...)</code>.</p>`; return; }
+  const T0 = runInfo.start ?? story[0].t;
+  box.innerHTML = [...story].sort((a, b) => a.t - b.t).map(s => {
+    const who = s.n ? `${esc(stepLabel(s.n.node))} <small>${esc([s.n.agent, s.n.item].filter(v => v != null).join(" · "))}</small>` : "run";
+    const cls = s.status === "say" ? "" : `c-${s.status}`;
+    return `<div class="line" ${s.n ? `data-node="${s.n.id}"` : ""}><span class="at">+${duration(s.t - T0)}</span><div><div class="who"><span class="${cls}">${s.status === "say" ? "💬 " : '<span class="dot"></span>'}</span>${who}</div><div class="txt">${esc(s.text)}</div></div></div>`;
   }).join("");
-  body.parentElement.scrollTop = scroll;
 }
-function linkify(t){ const e = esc(t); return /^https?:\/\/\S+$/.test(t) ? `<a href="${e}" target="_blank" rel="noopener" style="color:var(--accent)">${e}</a>` : e; }
-function openDrawer(ids){ selected = ids; drawerKey = ""; $("#drawer").classList.add("open"); dirty = true; }
-function closeDrawer(){ selected = []; $("#drawer").classList.remove("open"); dirty = true; }
 
+// ---- views, runs, polling --------------------------------------------------------------------
+function setView(v){
+  view = ["board", "grid", "timeline", "story"].includes(v) ? v : "board"; store.set("tl.view", view);
+  for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-selected", String(b.dataset.view === view));
+  for (const s of ["board", "grid", "timeline", "story"]) $(`#view-${s}`).hidden = s !== view;
+  dirty = true; render();
+}
 function render(){
-  renderSummary();
-  if (!S.id){ $("#view").innerHTML = `<div id="empty">No runs yet. Record one with <code>tracelight.run(...)</code>, or try <code>tracelight demo</code>.</div>`; return; }
-  const x = $("#view").scrollLeft, y = $("#view").scrollTop;
-  if (view === "grid") renderGrid(); else if (view === "timeline") renderTimeline(false); else renderTree();
-  $("#view").scrollLeft = x; $("#view").scrollTop = y;
-  renderDrawer();
+  renderStats();
+  if (view === "grid") renderGrid(); else if (view === "timeline") renderTimeline(); else if (view === "story") renderStory();
+  dirty = false;
+}
+function selectRun(next){
+  selected = next; $("#runs").value = next; offset = 0; $("#focus-dialog").close(); restoreFocus();
+  nodes = new Map(); workflows = new Map(); agents = []; runInfo = fresh(); story = [];
+  for (const s of [$("#agent-select"), $("#focus-agent")]) s.replaceChildren(new Option("All agents", "all"));
+  setAgentView("all");
+  $("#workflows").replaceChildren(); $("#shared-nodes").replaceChildren(); $("#final-nodes").replaceChildren();
+  $("#shared-box").hidden = true; $("#final-box").hidden = true; $("#items-section").hidden = true; $("#reasoning-note").hidden = true;
+  $("#card-count").textContent = "· waiting for items"; $("#empty").hidden = false; $("main").hidden = false;
+  $("#subtitle").textContent = "Live node monitor · prompts, model streams and step results";
+  if (next) history.replaceState(null, "", `#run=${encodeURIComponent(next)}`);
+  dirty = true;
+}
+let runsAt = 0;
+async function loadRuns(){
+  const r = await fetch("/api/runs"); if (!r.ok) throw Error(r.status);
+  const list = await r.json(), key = list.map(x => x.id + x.finished).join("|"), sel = $("#runs");
+  if (key !== lastRunsKey){
+    lastRunsKey = key;
+    sel.replaceChildren(...(list.length ? list : [{id: "", name: "Waiting for a run…"}]).map(x => new Option(x.id ? `${x.finished ? "" : "● "}${x.name} · ${new Date(x.started * 1000).toLocaleString()}` : x.name, x.id)));
+    if (selected) sel.value = selected;
+  }
+  const hashRun = new URLSearchParams(location.hash.slice(1)).get("run");
+  if (!selected && hashRun && list.some(x => x.id === hashRun)){ $("#latest").checked = false; selectRun(hashRun); return; }
+  const next = $("#latest").checked ? (list[0]?.id || "") : (selected || list[0]?.id || "");
+  if (next !== selected) selectRun(next);
+}
+async function tick(){
+  try {
+    if (Date.now() - runsAt > 1500){ runsAt = Date.now(); await loadRuns(); }
+    if (selected){
+      const run = selected;
+      for (let i = 0; i < 20; i++){
+        const res = await fetch(`/api/events?run=${encodeURIComponent(run)}&offset=${offset}`); if (!res.ok) throw Error(res.status);
+        const data = await res.json(); if (run !== selected) break;
+        data.events.forEach(consume); offset = data.offset;
+        if (data.events.length && $("#follow").checked){ const changed = new Set(data.events.map(itemOf).filter(v => v != null)); for (const it of changed){ const w = workflows.get(it); if (w) w.steps.scrollTop = w.steps.scrollHeight; } }
+        if (!data.more) break;
+      }
+    }
+    $("#status").textContent = "● Live · updates every 250 ms";
+  } catch { $("#status").textContent = "Disconnected · retrying…"; }
+  if (dirty || (selected && runInfo.end == null)) render();
+  setTimeout(tick, 250);
 }
 
-// ---- wiring -------------------------------------------------------------------------
-document.addEventListener("click", ev => {
-  const t = ev.target.closest("[data-ids]");
-  if (t && !t.classList.contains("s-queued")) { openDrawer(t.dataset.ids.split(",")); }
-  const tab = ev.target.closest(".tabs button");
-  if (tab){ view = tab.dataset.view; localSet("tl.view", view); document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b === tab)); dirty = true; }
-});
-document.addEventListener("toggle", ev => { const k = ev.target.dataset && ev.target.dataset.key; if (k) openState[k] = ev.target.open; }, true);
-$("#close").onclick = closeDrawer;
-$("#runs").onchange = e => { $("#follow").checked = false; select(e.target.value); };
-$("#follow").onchange = () => loadRuns();
-$("#nested").onchange = () => { dirty = true; };
-$("#theme").onclick = () => {
-  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-  const next = cur === "light" ? "dark" : "light"; document.documentElement.dataset.theme = next; localSet("tl.theme", next);
-};
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
-(() => { const t = localGet("tl.theme"); if (t) document.documentElement.dataset.theme = t;
-  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === view)); })();
-
-loadRuns();
-setInterval(loadRuns, 2500);
-setInterval(async () => { await poll(); if (dirty || (S.id && !S.ended)) { dirty = false; render(); } }, 700);
-render();
+// ---- wiring ------------------------------------------------------------------------------------
+$("#close-focus").onclick = () => $("#focus-dialog").close();
+$("#focus-dialog").addEventListener("close", restoreFocus);
+$("#previous-focus").onclick = () => navigateFocus(-1); $("#next-focus").onclick = () => navigateFocus(1);
+$("#previous-items").onclick = () => $("#workflows").scrollBy({left: -$("#workflows").clientWidth * .85, behavior: "smooth"});
+$("#next-items").onclick = () => $("#workflows").scrollBy({left: $("#workflows").clientWidth * .85, behavior: "smooth"});
+$("#agent-select").onchange = e => setAgentView(e.target.value);
+$("#focus-agent").onchange = e => setAgentView(e.target.value);
+$("#runs").onchange = () => { $("#latest").checked = false; selectRun($("#runs").value); };
+for (const b of document.querySelectorAll(".tabs button")) b.onclick = () => setView(b.dataset.view);
+document.addEventListener("click", e => { const t = e.target.closest("[data-node]"); if (t && !$("#view-board").contains(t)) openNode(t.dataset.node); });
+$("#theme").onclick = () => { const next = document.documentElement.dataset.theme === "light" ? "dark" : "light"; document.documentElement.dataset.theme = next; store.set("tl.theme", next); };
+(() => { const t = store.get("tl.theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); document.documentElement.dataset.theme = t; })();
+setView(view);
+tick();
 </script>
 </body>
 </html>

@@ -2,34 +2,37 @@
 
     import tracelight as tl
 
-    with tl.run("triage", stages=["plan", "search", "answer"], lanes=["ticket-1", "ticket-2"]):
-        with tl.span("planner", kind="agent", lane="ticket-1", stage="plan", input=question) as s:
-            ...
-            s.output(plan)
+    with tl.run("triage", steps=["plan", "llm", "check"], items=["ticket-1", "ticket-2"]):
+        with tl.node("llm", agent="writer", item="ticket-1", model="gpt-x") as n:
+            n.request(messages)
+            for chunk in stream:
+                n.delta(chunk)                       # streamed live into the monitor
+            n.end("Drafted the reply", result=parsed)
 
 Then ``tracelight serve`` and open http://127.0.0.1:7873.
 """
 
 from .core import (
-    NULL_SPAN,
+    FILE_NAME,
+    NULL,
+    Node,
     Run,
-    Span,
     bind,
+    current_node,
     current_run,
-    current_span,
     default_dir,
     enabled,
-    event,
+    log,
+    node,
+    observer,
     run,
-    span,
     start_run,
-    start_span,
-    trace,
+    step,
 )
 from .server import serve_in_background
 
 __all__ = [
-    "NULL_SPAN", "Run", "Span", "bind", "current_run", "current_span", "default_dir", "enabled",
-    "event", "run", "serve_in_background", "span", "start_run", "start_span", "trace",
+    "FILE_NAME", "NULL", "Node", "Run", "bind", "current_node", "current_run", "default_dir", "enabled",
+    "log", "node", "observer", "run", "serve_in_background", "start_run", "step",
 ]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

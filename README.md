@@ -1,139 +1,145 @@
 # tracelight
 
-**See your agents work.** tracelight records every step of an agentic workflow (agent turns, tool calls, LLM calls, retries, revisions) and shows them live in your browser as a grid, a timeline and a tree. Click any step to see its prompt, output, attributes and log.
+**Watch your agents think.** tracelight is a live node monitor for agentic workflows. Every item your pipeline works on (an idea, a ticket, a document, a variant) gets its own workflow card. The card shows:
+- a step-by-step progress bar;
+- the model's reasoning and output **streaming token by token**;
+- every step's exact prompts, inputs and results.
 
-- **Works with any workflow.** Plain Python, threads, asyncio, LangChain, LangGraph, or any OpenAI-compatible client.
-- **No dependencies.** Recording and the monitor use only the standard library.
-- **Local and file-based.** Each run is one append-only JSONL file, so the monitor survives restarts, replays old runs, and can watch processes it didn't start (a CLI, a Streamlit app, an MCP server).
-- **Can't break your workflow.** With no active run every call is a no-op, and write errors are swallowed.
+Pick one agent to see its work across all items side by side, or open an item in focus mode and step through it.
 
-![Grid view: one row per item, one column per workflow stage](docs/grid.png)
+It began as the Node Monitor of a multi-agent drug-discovery engine and is now a standalone tool for any workflow. It has no dependencies and runs on your machine.
+
+![Board: one workflow card per item, with progress, live model stream and step history](docs/board.png)
 
 ```bash
-pip install -e path/to/tracelight      # or: uv add --editable path/to/tracelight
-tracelight demo --open                 # records a simulated multi-agent run and opens the monitor
+pip install git+https://github.com/DevSoVague/tracelight      # or: uv add git+https://github.com/DevSoVague/tracelight
+tracelight demo --open                                         # a simulated multi-agent run, live in your browser
 ```
 
 ---
 
-## Record a run in 5 lines
+## What you get
+
+| View | What it shows |
+|---|---|
+| **Board** | Shared steps first, then one horizontally scrolling **workflow card per item**. Each card has a segmented progress bar (green done, amber needs a look, red failed, outlined running), a **Latest activity** pane with the live model stream or latest result, and the item's step history. Every step card has a live timer, its prompts (system / user), each exact request with its response schema, streamed reasoning and output, finish reason and tokens, readable results, attributes and log. Steps after the per-item work go in a final section. |
+| **Agent view** | Pick one agent in the Board's *Agent* menu. Every card switches to that agent's steps and its latest model call (reasoning + output), so you can compare, say, every red-team verdict at once. |
+| **Focus** | Click a card's header to open the item full-screen, with ← previous / next → and the agent menu. |
+| **Grid** | Items × steps at a glance. `×n` marks a step that ran n times (retry or revision); the cell text is the step's badge or duration. Click a cell to open that step. |
+| **Timeline** | Where the time goes: parallel steps stack, and the slow step stands out. |
+| **Story** | The run as narration: each step's one-line result and anything a node said, in order. |
+
+On every view:
+- a **stats bar** shows run status and elapsed time, item and step counts, complete / warn / failed / skipped, model steps, input and output tokens, cached steps, and your run metadata;
+- **Follow newest run** jumps to each new run as it starts, and **Auto-scroll** keeps live streams pinned to the bottom;
+- `#run=<id>` deep-links to a run;
+- there are light and dark themes.
+
+![Agent view: the red-team agent across all three ideas](docs/agent-view.png)
+
+## Record a run
 
 ```python
 import tracelight as tl
 
-with tl.run("triage", stages=["plan", "search", "answer"], lanes=["ticket-1", "ticket-2"]):
-    for ticket in ["ticket-1", "ticket-2"]:
-        with tl.span("planner", kind="agent", lane=ticket, stage="plan", input=question) as s:
-            plan = make_plan(question)
-            s.output(plan).set(badge=f"{len(plan)} steps")
+with tl.run("triage", steps=["retrieve", "llm", "check"], items=["T-1", "T-2"], labels={"T-1": "Refund request"}):
+    with tl.node("retrieve", agent="research", item="T-1") as n:
+        docs = search(ticket)
+        n.say(f"I found {len(docs)} related tickets.")         # narration, shown in the card and the Story
+        n.end(f"{len(docs)} documents", result={"docs": docs}, badge=f"{len(docs)} docs")
+
+    with tl.node("llm", agent="writer", item="T-1", model="gpt-x") as n:
+        n.request(messages, response_format=schema)            # the exact request
+        for chunk in client.chat.completions.create(..., stream=True):
+            n.delta(chunk.choices[0].delta.content or "")      # live, token by token
+        n.response("stop", {"prompt_tokens": 812, "completion_tokens": 140})
+        n.end("Drafted the reply", output=text)
 ```
 
 Then watch it:
 
 ```bash
-tracelight serve            # http://127.0.0.1:7873, reads ./runs (or $TRACELIGHT_DIR)
+tracelight serve --open        # http://127.0.0.1:7873, reads ./runs (or $TRACELIGHT_DIR)
 ```
 
-### The five ideas
+### The model
 
-| Concept | Meaning | Example |
+| Concept | Meaning | In the monitor |
 |---|---|---|
-| **run** | One execution of the workflow; one file | "answer 20 questions" |
-| **span** | One step inside it, with a start, an end and a status | a planner turn, a search call, an LLM draft |
-| **lane** | *What* is being processed: a row in the grid | a ticket, a document, a variant |
-| **stage** | *Which step* of the workflow: a column in the grid | plan, search, critic |
-| **kind** | What sort of step: free text, shown as a tag | `agent`, `tool`, `llm`, `http`, `step` |
+| **run** | One execution; one file | the run picker, the stats bar |
+| **item** | What is being worked on: an idea, a ticket, a variant | one workflow card per item |
+| **agent** | A group of steps: profile, red team, sources | the progress-bar legend, the agent menu |
+| **node** | One step of one agent for one item | a step card with a live timer |
 
-Lane and stage are optional. Spans that have both are drawn in the grid; every span appears on the timeline and in the tree. A child span inherits its parent's lane.
+A node with no item goes to the shared section if no item has started yet, otherwise to the final section. A node opened inside another node inherits its agent and item. Steps you declare up front (`steps=[...]`) set the order of the progress bar; anything undeclared is added as it first appears. If a finished step runs again (a retry), the later steps of that agent reset, so the bar shows the loop.
 
-**Status** is `running` → `ok` | `warn` | `error` | `skipped`. An exception inside `with span(...)` marks the span `error` and is re-raised. If a cell holds more than one span (a retry, a revision), it shows `×n`, and clicking it lists every attempt.
+### Node API
 
-### Span API
-
-```python
-with tl.span("writer", kind="llm", lane=item, stage="write", input=messages,
-             attrs={"model": "gpt-x"}) as s:
-    s.event("HTTP 429, backing off", level="warn")   # a log line inside the step
-    s.set(prompt_tokens=812, badge="draft 2")         # attributes; `badge` is the grid cell text
-    s.output(text)                                    # shown in the detail panel
-    s.warn("2 citations missing")                     # or: s.status("warn"), s.skip("no key")
-```
-
-| Call | Use |
+| Call | Shows as |
 |---|---|
-| `tl.run(name, stages=, lanes=, lane_labels=, meta=, dir=)` | Context manager for a run. `start_run(...)` / `run.end()` for manual control. |
-| `run.declare(stages=, lanes=, lane_labels=, meta=)` | Add rows or columns later, or name rows (`{"rs334": "HBB E7V"}`). |
-| `tl.span(name, kind=, lane=, stage=, input=, attrs=, parent=)` | A step. Context manager, or call `.end(status, output=, error=)`. |
-| `tl.event(msg, **attrs)` | Log a line on whatever span is open (useful deep inside library code). |
-| `@tl.trace(stage=, kind=, capture_args=, capture_result=)` | Record every call of a function (sync or async). |
-| `tl.bind(fn)` | Carry the current run and span into a thread: `pool.submit(tl.bind(work), x)`. |
-| `tl.serve_in_background(dirs, port)` | Serve the monitor from inside a long-running process (an app, an MCP server). |
+| `tl.node(name, agent=, item=, model=, messages=, inputs=)` | a step card; `messages` are shown as System / User prompt sections |
+| `n.request(messages, model=, response_format=, **params)` | "Request n · exact messages and response schema" |
+| `n.delta(text, channel="output" \| "reasoning")` | "Model output · live" / "Model reasoning · live", and the card's Latest activity |
+| `n.response(finish_reason, usage)` | "Response finished · stop · 812 input / 140 output tokens" |
+| `n.inputs(data)` | "Step inputs", as a readable tree |
+| `n.say(text)` | a narration line on the step and in the Story |
+| `n.log(msg, level=, **attrs)` / `tl.log(...)` | the step's log (URLs clickable); `tl.log` writes to whichever node is open |
+| `n.set(**attrs)` | the attributes table; `badge` becomes the grid cell's text |
+| `n.end(detail, result, status=, output=, badge=)` | the one-line summary, "Step results", the final output; `status` is `done`, `warn`, `failed` or `skipped` |
+| `n.fail(error)`, or an exception inside `with` | red card with the error; the exception is re-raised |
+| `run.items(items, labels=, steps=)`, `run.label(item, text)` | declare and name cards, even before work starts |
 
-**Threads.** Spans follow `contextvars`, so they nest correctly across `asyncio`. For thread pools, wrap the function with `tl.bind`. Without it, a thread still records into the run when exactly one run is active in the process, but nesting is lost.
+Other entry points:
+- `@tl.step("name", agent=, item=lambda *args: ...)` records every call of a function, sync or async.
+- `tl.bind(fn)` carries the current run and node into a thread pool.
+- `tl.serve_in_background()` serves the monitor from inside a long-running process.
+- `tl.observer(state, node, agent, hid, model)` is a drop-in for the original Node Monitor's `observer()`: it returns `send(event, data)`.
+
+![Focus mode: one item full-screen, with previous / next](docs/focus.png)
 
 ## Plug into a framework
 
-### LangChain and LangGraph
+**Any OpenAI-compatible client** (OpenAI, Nebius, Together, vLLM, Ollama, OpenRouter):
+
+```python
+from tracelight.integrations.openai import instrument
+client = instrument(OpenAI(...))
+```
+
+Every `chat.completions.create` becomes a node with the exact request. With `stream=True`, output **and reasoning tokens stream live** while your code consumes the stream as usual. Inside another node, the call inherits that node's agent and item.
+
+**LangChain / LangGraph:**
 
 ```python
 from tracelight.integrations.langchain import TracelightHandler
-
-graph.invoke(inputs, config={"callbacks": [TracelightHandler("support agent")],
-                             "metadata": {"lane": "ticket-42"}})
+graph.invoke(inputs, config={"callbacks": [TracelightHandler("support agent")], "metadata": {"item": "T-42"}})
 ```
 
-- Graph nodes become `agent` spans, with the node name as the stage.
-- Tools become `tool` spans, with the tool name as the stage.
-- Model calls become `llm` spans, recording the messages, the reply, tool calls and token usage.
-- LangChain's internal plumbing runnables are folded away.
-- If no run is active, the handler starts one and ends it with the outermost chain.
+Graph nodes become agents, and tools and model calls become nodes. Streaming models arrive token by token (`on_llm_new_token`). `metadata["item"]` picks the card. If no run is active, the handler opens one.
 
-### Any OpenAI-compatible client
+## Files
 
-```python
-from openai import OpenAI
-from tracelight.integrations.openai import instrument
-
-client = instrument(OpenAI(base_url=..., api_key=...), stage="llm")
-```
-
-Every `chat.completions.create` call becomes an `llm` span, recording the messages, the reply (including tool calls), the model, token counts and the finish reason. This works for OpenAI, Nebius, Together, vLLM, Ollama and OpenRouter.
-
-## The monitor
-
-![Timeline view: parallel work and revision loops over time](docs/timeline.png)
-
-| View | Best for |
-|---|---|
-| **Grid** | Status of every item × every stage at a glance; retries and revisions show as `×n` |
-| **Timeline** | Where the time goes: parallelism, the slowest step, waiting on rate limits |
-| **Tree** | The exact nesting: which tool call happened inside which agent turn |
-
-- **Summary bar:** running, ok, warn, error and skipped counts; span counts by kind; cached steps; total tokens; and the run's `meta`.
-- **Follow newest:** jumps to each new run as it starts. Pick any older run from the list to replay it.
-- **Deep link:** `#run=<run_id>` opens a specific run.
-- **Detail panel:** messages render as chat bubbles; URLs in attributes are clickable.
-- **Theme:** light and dark follow the system setting, with a toggle in the header.
-
-The server only reads files. It binds to `127.0.0.1` because the run files contain prompts and outputs. Watch several projects at once with repeated `--dir` options.
-
-## File format
-
-`<dir>/<run_id>/events.jsonl`, one JSON object per line, appended as things happen:
+Each run is `<dir>/<run_id>/live.jsonl`: one JSON event per line, appended as things happen, never buffered.
 
 ```text
-run_start   name, meta, stages, lanes, lane_labels
-run_update  stages, lanes, lane_labels, meta
-span_start  id, parent, name, kind, lane, stage, input, attrs
-span_update id, attrs
-span_event  id, msg, attrs
-span_end    id, status, output, error, attrs, duration
-run_end     status, attrs, duration
+run        name, meta, steps, items, labels
+items      items, labels, steps
+start      id, node, agent, item, model, messages, inputs
+messages | inputs | request | delta | response | log | say
+end        id, status, detail, result, output, attrs
+error      id, error
+run_end    status
 ```
 
-Every record has `ev` and `t` (Unix time). Strings longer than 60,000 characters are truncated, and objects are converted with `model_dump()` (Pydantic) or `str()`. The format is simple to read from anything else: a notebook, `jq`, or a test.
+Every node event repeats `node`, `agent` and `item`, so each line stands on its own. The monitor also opens files written by the original Node Monitor: `hid` is read as the item, a missing `run` line is fine, and graded `result.cards` create the item cards. Read the files from anything else (`jq`, a notebook, a test) just as easily.
 
-## Configuration
+![Grid: items × steps](docs/grid.png)
+
+![Timeline: parallel work and the revision loop over time](docs/timeline.png)
+
+![Story: the run as narration](docs/story.png)
+
+## Configuration and guarantees
 
 | Variable | Default | Effect |
 |---|---|---|
@@ -141,19 +147,16 @@ Every record has `ev` and `t` (Unix time). Strings longer than 60,000 characters
 | `TRACELIGHT_PORT` | `7873` | Monitor port |
 | `TRACELIGHT_DISABLE` | unset | `1` turns every recording call into a no-op |
 
-## Guarantees and limits
-
-- **Recording never raises into your code.** Write failures are counted on the run (`run._errors`) and ignored.
-- **Nothing is buffered.** A crash loses at most the line being written. The monitor skips a half-written last line and reads it on the next poll.
-- **Prompts are stored in plain text** in the run folder. Keep `runs/` out of version control, and don't put secrets in span inputs or attributes.
-- **Polling, not push.** The page polls every 0.7 s, which is fine for hundreds of spans per second, but not meant for production-scale telemetry. For that, use OpenTelemetry.
+- **Recording never raises into your code.** With no active run, every call is a no-op; write failures are counted and ignored.
+- **The monitor only reads files.** It binds to `127.0.0.1` because run files contain prompts and outputs. Keep `runs/` out of version control and secrets out of node inputs. Watch several projects at once with repeated `--dir`.
+- **Polls every 250 ms.** That's fine for live agent runs, but not meant as production telemetry. For that, use OpenTelemetry.
 
 ## Development
 
 ```bash
-uv sync && uv run pytest -q      # 15 tests: recording, threads, server, LangChain, OpenAI, demo
+uv sync && uv run pytest -q      # 19 tests: events, threads, server, upmc-format files, OpenAI streaming, LangChain, demo
 ```
 
-Used by [rsolve](https://github.com/DevSoVague/rsolve) to show its 11-source SNP evidence pipeline live, one row per variant.
+Used by [rsolve](https://github.com/DevSoVague/rsolve): one card per SNP, 15 steps across four agents (sources, enrichment, reconciliation, summary), and its LLM drafts streaming live.
 
 MIT licence.

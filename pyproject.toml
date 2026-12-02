@@ -1,6 +1,6 @@
 [project]
 name = "tracelight"
-version = "0.1.0"
+version = "0.2.0"
 description = "A live, local monitor for agentic workflows: see every agent, tool call and LLM step as it runs"
 readme = "README.md"
 requires-python = ">=3.10"

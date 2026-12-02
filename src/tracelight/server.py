@@ -4,8 +4,8 @@
     tracelight demo  [--dir runs] [--port 7873]       # a simulated multi-agent run, live
 
 The server never runs a workflow and never writes; it only reads
-``<dir>/<run_id>/events.jsonl``. Several ``--dir`` options watch several
-projects at once. It binds to 127.0.0.1 by default: prompts and outputs are
+``<dir>/<run_id>/live.jsonl`` (the upmc Node Monitor's format, which it also
+reads). Several ``--dir`` options watch several projects at once. It binds to 127.0.0.1 by default: prompts and outputs are
 in those files, so do not expose it publicly.
 """
 
@@ -16,12 +16,13 @@ import json
 import os
 import re
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .core import default_dir
+from .core import FILE_NAME, default_dir
 
 DEFAULT_PORT = int(os.environ.get("TRACELIGHT_PORT", "7873"))
 PAGE = Path(__file__).with_name("static") / "monitor.html"
@@ -30,13 +31,14 @@ MAX_EVENTS_PER_POLL = 5000
 
 
 def _first_last(path: Path) -> tuple[dict, dict | None]:
-    """The run_start record and, if the run has finished, the run_end record."""
+    """The ``run`` record (if the run wrote one) and the ``run_end`` record (if finished)."""
     first: dict = {}
     last: dict | None = None
     with path.open("rb") as f:
         line = f.readline()
         if line.endswith(b"\n"):
-            first = json.loads(line)
+            rec = json.loads(line)
+            first = rec if rec.get("event") == "run" else {"time": rec.get("time")}
         f.seek(0, os.SEEK_END)
         size = f.tell()
         f.seek(max(0, size - 4096))
@@ -44,7 +46,7 @@ def _first_last(path: Path) -> tuple[dict, dict | None]:
     if tail:
         try:
             rec = json.loads(tail[-1])
-            if rec.get("ev") == "run_end":
+            if rec.get("event") == "run_end":
                 last = rec
         except ValueError:
             pass
@@ -58,7 +60,7 @@ class Monitor:
     def files(self) -> dict[str, Path]:
         found: dict[str, Path] = {}
         for root in self.dirs:
-            for path in root.glob("*/events.jsonl"):
+            for path in root.glob(f"*/{FILE_NAME}"):
                 found.setdefault(path.parent.name, path)
         return found
 
@@ -70,13 +72,14 @@ class Monitor:
                 stat = path.stat()
             except (OSError, ValueError):
                 continue
+            idle = time.time() - stat.st_mtime > 600  # runs without run_end (e.g. upmc) count as finished when idle
             out.append({
                 "id": run_id,
                 "name": first.get("name", run_id),
-                "started": first.get("t", stat.st_mtime),
+                "started": first.get("time") or stat.st_mtime,
                 "updated": stat.st_mtime,
-                "finished": last is not None,
-                "status": (last or {}).get("status", "running"),
+                "finished": last is not None or idle,
+                "status": (last or {}).get("status", "done" if idle else "running"),
                 "dir": str(path.parent.parent),
             })
         return sorted(out, key=lambda r: r["started"], reverse=True)
@@ -115,7 +118,10 @@ def make_handler(monitor: Monitor) -> type[BaseHTTPRequestHandler]:
         def do_GET(self) -> None:
             url = urlparse(self.path)
             q = parse_qs(url.query)
-            if url.path == "/":
+            if url.path == "/favicon.ico":
+                self.send_response(204)
+                self.end_headers()
+            elif url.path == "/":
                 self._send(PAGE.read_bytes(), "text/html; charset=utf-8")
             elif url.path == "/api/runs":
                 self._send(json.dumps(monitor.runs()).encode(), "application/json")
