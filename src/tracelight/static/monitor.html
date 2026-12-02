@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tracelight</title>
+<style>
+:root{
+  --bg:#0e1116;--panel:#161b22;--panel2:#1c222b;--line:#2b3340;--text:#e6edf3;--muted:#8b97a8;
+  --ok:#3fb950;--warn:#d29922;--error:#f85149;--running:#58a6ff;--skipped:#6e7681;--accent:#58a6ff;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
+  --bg:#f6f8fa;--panel:#ffffff;--panel2:#f0f3f6;--line:#d0d7de;--text:#1f2328;--muted:#59636e;
+  --ok:#1a7f37;--warn:#9a6700;--error:#cf222e;--running:#0969da;--skipped:#818b98;--accent:#0969da;color-scheme:light}}
+:root[data-theme="light"]{--bg:#f6f8fa;--panel:#ffffff;--panel2:#f0f3f6;--line:#d0d7de;--text:#1f2328;--muted:#59636e;
+  --ok:#1a7f37;--warn:#9a6700;--error:#cf222e;--running:#0969da;--skipped:#818b98;--accent:#0969da;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--skipped);display:inline-block}
+.brand i.live{background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+select,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+select{max-width:min(460px,70vw)}
+button{cursor:pointer}
+.tabs{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.tabs button{border:0;border-radius:0;background:transparent;padding:5px 12px;color:var(--muted)}
+.tabs button.on{background:var(--panel2);color:var(--text);font-weight:600}
+label{color:var(--muted);font-size:13px;cursor:pointer;display:flex;gap:5px;align-items:center}
+.spacer{flex:1}
+.summary{padding:12px 20px;display:flex;gap:10px 18px;flex-wrap:wrap;align-items:baseline;border-bottom:1px solid var(--line)}
+.summary h1{font-size:17px;margin:0 6px 0 0}
+.chip{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1px 9px;white-space:nowrap}
+.chip b{color:var(--text);font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
+.s-ok{--c:var(--ok)}.s-warn{--c:var(--warn)}.s-error{--c:var(--error)}.s-running{--c:var(--running)}.s-skipped{--c:var(--skipped)}.s-queued{--c:var(--line)}
+.dot{background:var(--c)}
+main{display:flex;min-height:calc(100vh - 110px)}
+#view{flex:1;min-width:0;padding:16px 20px 60px;overflow:auto}
+#empty{color:var(--muted);text-align:center;padding:80px 20px}
+#empty code{background:var(--panel);padding:2px 6px;border-radius:5px}
+/* grid */
+table.grid{border-collapse:separate;border-spacing:3px;font-size:12.5px}
+.grid th{font-weight:600;color:var(--muted);text-align:center;padding:4px 6px;white-space:nowrap;font-size:12px}
+.grid th.lane{text-align:left;position:sticky;left:0;background:var(--bg);z-index:1;padding-right:14px;color:var(--text);font-weight:500;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.grid th.lane small{color:var(--muted);font-weight:400;margin-left:6px}
+.grid thead th{position:sticky;top:0;background:var(--bg);z-index:2}
+.cell{min-width:68px;max-width:150px;overflow:hidden;text-overflow:ellipsis;height:32px;display:flex;align-items:center;border-radius:6px;padding:0 7px;cursor:pointer;font-family:var(--mono);font-size:11.5px;white-space:nowrap;
+  background:color-mix(in srgb,var(--c) 16%,transparent);border-left:3px solid var(--c);text-align:left}
+.cell:hover{outline:1px solid var(--c)}
+.cell.sel{outline:2px solid var(--accent)}
+.cell.s-queued{background:transparent;border:1px dashed var(--line);color:var(--muted);justify-content:center;cursor:default}
+.cell.s-running{animation:breathe 1.2s ease-in-out infinite}
+@keyframes breathe{50%{background:color-mix(in srgb,var(--c) 32%,transparent)}}
+.cell .n{color:var(--muted);margin-left:4px;flex:none}
+.cell .b{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cell .ic{flex:none}
+.cell .ic{margin-right:5px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:14px 0 0}
+/* timeline */
+.tl{position:relative;font-size:12px}
+.tl .axis{position:sticky;top:0;height:22px;margin-left:170px;border-bottom:1px solid var(--line);background:var(--bg);z-index:2}
+.tl .tick{position:absolute;top:3px;color:var(--muted);font-size:11px;transform:translateX(-50%)}
+.tl .row{display:flex;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent)}
+.tl .rl{width:170px;flex:none;padding:6px 10px 6px 0;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl .tracks{position:relative;flex:1}
+.tl .bar{position:absolute;height:18px;border-radius:4px;background:color-mix(in srgb,var(--c) 30%,transparent);border:1px solid var(--c);
+  overflow:hidden;white-space:nowrap;font-size:11px;padding:0 4px;line-height:16px;cursor:pointer;min-width:3px}
+.tl .bar.s-running{border-style:dashed}
+.tl .bar.sel{outline:2px solid var(--accent)}
+/* tree */
+.tree details{margin-left:16px}
+.tree summary{cursor:pointer;padding:2px 0;list-style:none}
+.tree summary::-webkit-details-marker{display:none}
+.tree .leaf{margin-left:16px;padding:2px 0 2px 14px;cursor:pointer}
+.tree .nm{cursor:pointer}
+.tree .nm:hover{text-decoration:underline}
+.kind{font-size:11px;color:var(--muted);font-family:var(--mono);margin-left:6px}
+.dur{font-size:11px;color:var(--muted);margin-left:6px;font-family:var(--mono)}
+.tree h3{font-size:13px;margin:14px 0 4px;color:var(--muted);font-weight:600}
+/* drawer */
+#drawer{width:min(520px,100vw);flex:none;border-left:1px solid var(--line);background:var(--panel);overflow:auto;max-height:calc(100vh - 52px);position:sticky;top:52px;display:none}
+#drawer.open{display:block}
+#drawer .dh{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+#drawer .dh b{font-size:13px;color:var(--muted)}
+.sp{padding:12px 16px 16px;border-bottom:1px solid var(--line)}
+.sp h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:11px;padding:1px 8px;border-radius:10px;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 50%,transparent);font-weight:600}
+.meta{color:var(--muted);font-size:12px;font-family:var(--mono)}
+.sp details{margin-top:10px}
+.sp summary{cursor:pointer;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 var(--mono);margin:6px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;max-height:380px;overflow:auto}
+pre.err{border-color:var(--error);color:var(--error)}
+table.kv{border-collapse:collapse;width:100%;margin-top:6px;font-size:12px}
+.kv td{border-top:1px solid var(--line);padding:4px 6px;vertical-align:top}
+.kv td:first-child{color:var(--muted);white-space:nowrap;width:1%;font-family:var(--mono)}
+.kv td:last-child{font-family:var(--mono);overflow-wrap:anywhere}
+.msg{margin-top:6px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.msg .role{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:3px 10px;background:var(--panel2);color:var(--muted)}
+.msg pre{margin:0;border:0;border-radius:0}
+.ev{font-size:12px;font-family:var(--mono);padding:3px 0;border-top:1px solid var(--line)}
+.ev .at{color:var(--muted);margin-right:8px}
+.ev.warn{color:var(--warn)}.ev.error{color:var(--error)}
+.child{font-size:12.5px;padding:3px 0;cursor:pointer}
+.child:hover .nm{text-decoration:underline}
+@media (max-width:820px){main{flex-direction:column}#drawer{width:100%;position:static;max-height:none;border-left:0;border-top:1px solid var(--line)}header{padding:10px 16px}#view{padding:12px 16px 40px}.tl .rl{width:110px}.tl .axis{margin-left:110px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i id="live"></i>tracelight</div>
+  <select id="runs" aria-label="Run"></select>
+  <label><input type="checkbox" id="follow" checked> follow newest</label>
+  <div class="tabs" role="tablist">
+    <button data-view="grid" class="on">Grid</button><button data-view="timeline">Timeline</button><button data-view="tree">Tree</button>
+  </div>
+  <div class="spacer"></div>
+  <label><input type="checkbox" id="nested"> nested spans on timeline</label>
+  <button id="theme" title="Toggle light/dark">◐</button>
+</header>
+<div class="summary" id="summary"></div>
+<main>
+  <section id="view"><div id="empty">Waiting for runs…</div></section>
+  <aside id="drawer"><div class="dh"><b id="dtitle">Details</b><button id="close" aria-label="Close">✕</button></div><div id="dbody"></div></aside>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ICON = {ok:"✓", warn:"!", error:"✗", running:"●", skipped:"–", queued:"·"};
+const fmtDur = s => s == null ? "" : s < 1 ? `${Math.round(s*1000)} ms` : s < 60 ? `${s.toFixed(s < 10 ? 1 : 0)} s` : `${Math.floor(s/60)}m ${Math.round(s%60)}s`;
+const now = () => Date.now() / 1000;
+
+let view = localGet("tl.view") || "grid";
+let S = fresh(null), runList = [], selected = [], drawerKey = "", openState = {}, dirty = true, polling = false;
+
+function localGet(k){ try { return localStorage.getItem(k); } catch { return null; } }
+function localSet(k, v){ try { localStorage.setItem(k, v); } catch {} }
+function fresh(id){ return {id, offset:0, info:{meta:{}, status:"running"}, spans:new Map(), lanes:[], stages:[], laneLabels:{}, runEvents:[], t0:null, t1:null, ended:false}; }
+
+// ---- event model ----------------------------------------------------------------
+function addAll(list, items){ for (const x of items || []) if (x != null && !list.includes(x)) list.push(x); }
+function apply(e){
+  const sp = e.id ? S.spans.get(e.id) : null;
+  switch (e.ev){
+    case "run_start":
+      S.info.name = e.name; S.info.meta = e.meta || {}; S.t0 = e.t; addAll(S.stages, e.stages); addAll(S.lanes, e.lanes);
+      Object.assign(S.laneLabels, e.lane_labels || {}); break;
+    case "run_update":
+      addAll(S.stages, e.stages); addAll(S.lanes, e.lanes); Object.assign(S.laneLabels, e.lane_labels || {});
+      if (e.meta) Object.assign(S.info.meta, e.meta); break;
+    case "span_start": {
+      const s = {id:e.id, parent:e.parent, name:e.name, kind:e.kind, lane:e.lane, stage:e.stage, input:e.input,
+                 attrs:e.attrs || {}, t0:e.t, t1:null, status:"running", events:[], children:[], output:null, error:null, v:0};
+      S.spans.set(e.id, s);
+      if (e.parent && S.spans.has(e.parent)) S.spans.get(e.parent).children.push(e.id);
+      if (e.lane != null) addAll(S.lanes, [e.lane]);
+      if (e.stage != null) addAll(S.stages, [e.stage]);
+      if (S.t0 == null) S.t0 = e.t;
+      break; }
+    case "span_update": if (sp){ Object.assign(sp.attrs, e.attrs || {}); sp.v++; } break;
+    case "span_event":
+      if (sp){ sp.events.push(e); sp.v++; } else S.runEvents.push(e); break;
+    case "span_end":
+      if (sp){ sp.status = e.status; sp.t1 = e.t; sp.error = e.error; sp.output = e.output; Object.assign(sp.attrs, e.attrs || {}); sp.v++; }
+      break;
+    case "run_end": S.ended = true; S.t1 = e.t; S.info.status = e.status; break;
+  }
+}
+
+// ---- polling ------------------------------------------------------------------------
+async function poll(){
+  if (polling || !S.id) return;
+  polling = true;
+  try {
+    for (let i = 0; i < 20; i++){
+      const id = S.id;
+      const r = await fetch(`/api/events?run=${encodeURIComponent(id)}&offset=${S.offset}`);
+      if (!r.ok || id !== S.id) break;
+      const d = await r.json();
+      d.events.forEach(apply);
+      S.offset = d.offset;
+      if (d.events.length) dirty = true;
+      if (!d.more) break;
+    }
+  } catch {}
+  polling = false;
+}
+async function loadRuns(){
+  try {
+    const r = await fetch("/api/runs"); runList = await r.json();
+  } catch { return; }
+  const sel = $("#runs"), cur = S.id;
+  sel.innerHTML = runList.map(r => `<option value="${esc(r.id)}">${r.finished ? "" : "● "}${esc(r.name)} · ${new Date(r.started*1000).toLocaleString()}</option>`).join("");
+  const hashRun = new URLSearchParams(location.hash.slice(1)).get("run");
+  let want = cur;
+  if (hashRun && !cur && runList.some(r => r.id === hashRun)) { want = hashRun; $("#follow").checked = false; }
+  if ($("#follow").checked && runList.length) want = runList[0].id;
+  if (!want && runList.length) want = runList[0].id;
+  if (want) sel.value = want;
+  if (want && want !== cur) select(want);
+  $("#live").className = runList.length && !runList[0].finished ? "live" : "";
+}
+function select(id){
+  S = fresh(id); selected = []; drawerKey = ""; dirty = true;
+  history.replaceState(null, "", `#run=${encodeURIComponent(id)}`);
+  closeDrawer(); poll();
+}
+
+// ---- rendering ----------------------------------------------------------------------
+function spanDur(s){ return (s.t1 ?? (S.ended ? S.t1 : now())) - s.t0; }
+function cellSpans(){
+  const m = new Map();
+  for (const s of S.spans.values()) if (s.stage != null){
+    const k = `${s.lane ?? ""}\u0000${s.stage}`;
+    (m.get(k) || m.set(k, []).get(k)).push(s);
+  }
+  return m;
+}
+function rollup(list){
+  if (list.some(s => s.status === "running")) return "running";
+  return list[list.length - 1].status;
+}
+function counts(){
+  const c = {running:0, ok:0, warn:0, error:0, skipped:0}, kinds = {}; let tok = 0, cached = 0;
+  for (const s of S.spans.values()){
+    c[s.status] = (c[s.status] || 0) + 1; kinds[s.kind] = (kinds[s.kind] || 0) + 1;
+    tok += (+s.attrs.prompt_tokens || 0) + (+s.attrs.completion_tokens || 0);
+    if (s.attrs.cached === true || s.attrs.cache === "hit") cached++;
+  }
+  return {c, kinds, tok, cached};
+}
+function renderSummary(){
+  if (!S.id){ $("#summary").innerHTML = ""; return; }
+  const {c, kinds, tok, cached} = counts();
+  const el = S.t0 ? fmtDur((S.ended ? S.t1 : now()) - S.t0) : "";
+  const st = S.ended ? S.info.status : "running";
+  const stLabel = !S.ended ? "running" : st === "ok" ? "finished" : st === "warn" ? "finished with errors" : st === "error" ? "failed" : st;
+  const meta = Object.entries(S.info.meta || {})
+    .map(([k, v]) => `<span class="chip">${esc(k)} <b>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</b></span>`).join("");
+  $("#summary").innerHTML =
+    `<h1>${esc(S.info.name || S.id)}</h1>
+     <span class="chip s-${st}"><span class="dot"></span><b>${esc(stLabel)}</b> ${esc(el)}</span>
+     ${["running","ok","warn","error","skipped"].filter(k => c[k]).map(k => `<span class="chip s-${k}"><span class="dot"></span><b>${c[k]}</b> ${k}</span>`).join("")}
+     ${Object.entries(kinds).map(([k, n]) => `<span class="chip"><b>${n}</b> ${esc(k)}</span>`).join("")}
+     ${cached ? `<span class="chip"><b>${cached}</b> cached</span>` : ""}
+     ${tok ? `<span class="chip"><b>${tok.toLocaleString()}</b> tokens</span>` : ""}
+     ${meta}`;
+}
+function renderGrid(){
+  const cells = cellSpans();
+  if (!S.stages.length || !cells.size) return renderTimeline(true);
+  const lanes = [...S.lanes];
+  if ([...S.spans.values()].some(s => s.stage != null && s.lane == null)) lanes.push("");
+  let h = `<table class="grid"><thead><tr><th class="lane"></th>${S.stages.map(st => `<th>${esc(st)}</th>`).join("")}</tr></thead><tbody>`;
+  for (const lane of lanes){
+    const label = S.laneLabels[lane];
+    h += `<tr><th class="lane" title="${esc(lane)}">${esc(lane || "(no lane)")}${label ? `<small>${esc(label)}</small>` : ""}</th>`;
+    for (const st of S.stages){
+      const list = cells.get(`${lane}\u0000${st}`);
+      if (!list){ h += `<td><div class="cell s-queued">${S.ended ? "" : ICON.queued}</div></td>`; continue; }
+      const status = rollup(list), last = list[list.length - 1];
+      const badge = last.attrs.badge ?? (last.t1 ? fmtDur(spanDur(last)) : "");
+      const ids = list.map(s => s.id).join(",");
+      const isSel = selected.length && list.some(s => selected.includes(s.id));
+      const tip = list.map(s => `${s.name}: ${s.status} ${fmtDur(spanDur(s))}${s.error ? " — " + s.error : ""}`).join("\n");
+      h += `<td><div class="cell s-${status}${isSel ? " sel" : ""}" data-ids="${ids}" title="${esc(tip)}"><span class="ic">${ICON[status]}</span><span class="b">${esc(badge)}</span>${list.length > 1 ? `<span class="n">×${list.length}</span>` : ""}</div></td>`;
+    }
+    h += "</tr>";
+  }
+  h += `</tbody></table>${legend()}`;
+  $("#view").innerHTML = h;
+}
+function legend(){
+  return `<div class="legend">${["running","ok","warn","error","skipped"].map(k => `<span class="s-${k}"><span class="dot"></span>${k}</span>`).join("")}<span>· queued</span><span>×n = repeated step (retry / revision)</span><span>cell text = the step's badge or duration</span></div>`;
+}
+function renderTimeline(fallback){
+  const nested = $("#nested").checked;
+  const spans = [...S.spans.values()].filter(s => nested || s.stage != null || !s.parent || !S.spans.has(s.parent));
+  if (!spans.length){ $("#view").innerHTML = `<div id="empty">No steps recorded yet.</div>`; return; }
+  const T0 = S.t0 ?? Math.min(...spans.map(s => s.t0));
+  const T1 = Math.max(S.ended ? S.t1 : now(), ...spans.map(s => s.t1 || 0)) ;
+  const span = Math.max(T1 - T0, 0.001);
+  const lanes = [...S.lanes]; for (const s of spans) if (!lanes.includes(s.lane ?? "")) lanes.push(s.lane ?? "");
+  const step = niceStep(span / 8);
+  let ticks = ""; for (let t = 0; t <= span; t += step) ticks += `<span class="tick" style="left:${t/span*100}%">${fmtDur(t)}</span>`;
+  let rows = "";
+  for (const lane of lanes){
+    const mine = spans.filter(s => (s.lane ?? "") === lane).sort((a, b) => a.t0 - b.t0);
+    if (!mine.length) continue;
+    const ends = []; let bars = "";
+    for (const s of mine){
+      const end = s.t1 ?? (S.ended ? S.t1 : now());
+      let tr = ends.findIndex(e => e <= s.t0); if (tr < 0){ tr = ends.length; ends.push(0); } ends[tr] = end;
+      const left = (s.t0 - T0) / span * 100, width = Math.max((end - s.t0) / span * 100, 0.15);
+      bars += `<div class="bar s-${s.status}${selected.includes(s.id) ? " sel" : ""}" data-ids="${s.id}" style="left:${left}%;width:${width}%;top:${4 + tr*22}px" title="${esc(`${s.name} (${s.kind}) ${s.status} ${fmtDur(end - s.t0)}`)}">${esc(s.stage && s.stage !== s.name ? `${s.stage}: ${s.name}` : s.name)}</div>`;
+    }
+    rows += `<div class="row"><div class="rl" title="${esc(lane)}">${esc(lane || "(no lane)")}${S.laneLabels[lane] ? ` <span class="kind">${esc(S.laneLabels[lane])}</span>` : ""}</div><div class="tracks" style="height:${8 + ends.length*22}px">${bars}</div></div>`;
+  }
+  $("#view").innerHTML = `${fallback ? `<p class="meta">No lane/stage layout in this run, showing the timeline.</p>` : ""}<div class="tl"><div class="axis">${ticks}</div>${rows}</div>${legend()}`;
+}
+function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(x))); for (const m of [1, 2, 5, 10]) if (m*p >= x) return m*p; return 10*p; }
+function renderTree(){
+  const roots = [...S.spans.values()].filter(s => !s.parent || !S.spans.has(s.parent));
+  if (!roots.length){ $("#view").innerHTML = `<div id="empty">No steps recorded yet.</div>`; return; }
+  const node = s => {
+    const head = `<span class="s-${s.status}"><span class="dot"></span></span><span class="nm" data-ids="${s.id}">${esc(s.name)}</span><span class="kind">${esc(s.kind)}${s.stage ? " · " + esc(s.stage) : ""}</span><span class="dur">${fmtDur(spanDur(s))}</span>${s.attrs.badge ? `<span class="kind">${esc(s.attrs.badge)}</span>` : ""}`;
+    if (!s.children.length) return `<div class="leaf">${head}</div>`;
+    const key = "t:" + s.id;
+    return `<details data-key="${key}"${openState[key] ? " open" : ""}><summary>▸ ${head}</summary>${s.children.map(id => node(S.spans.get(id))).join("")}</details>`;
+  };
+  const byLane = new Map(); for (const r of roots){ const l = r.lane ?? ""; (byLane.get(l) || byLane.set(l, []).get(l)).push(r); }
+  let h = '<div class="tree">';
+  for (const [lane, list] of byLane) h += `<h3>${esc(lane || "(no lane)")}${S.laneLabels[lane] ? " · " + esc(S.laneLabels[lane]) : ""}</h3>${list.map(node).join("")}`;
+  if (S.runEvents.length) h += `<h3>run events</h3>${S.runEvents.map(evLine).join("")}`;
+  $("#view").innerHTML = h + "</div>";
+}
+
+// ---- drawer -------------------------------------------------------------------------
+function show(v){
+  if (v == null || v === "") return `<pre class="meta">(empty)</pre>`;
+  if (Array.isArray(v) && v.length && v.every(m => m && typeof m === "object" && "role" in m && "content" in m))
+    return v.map(m => `<div class="msg"><div class="role">${esc(m.role)}</div><pre>${esc(typeof m.content === "string" ? m.content : JSON.stringify(m.content, null, 2))}</pre></div>`).join("");
+  if (Array.isArray(v) && v.length === 1 && Array.isArray(v[0])) return show(v[0]);
+  return `<pre>${esc(typeof v === "string" ? v : JSON.stringify(v, null, 2))}</pre>`;
+}
+function evLine(e){
+  const lvl = (e.attrs || {}).level || "";
+  const rest = Object.entries(e.attrs || {}).filter(([k]) => k !== "level").map(([k, v]) => `${k}=${typeof v === "object" ? JSON.stringify(v) : v}`).join(" ");
+  return `<div class="ev ${esc(lvl)}"><span class="at">+${fmtDur(e.t - (S.t0 ?? e.t))}</span>${esc(e.msg)} ${rest ? `<span class="meta">${esc(rest)}</span>` : ""}</div>`;
+}
+function section(spanId, name, inner, open){
+  const key = `${spanId}:${name}`, isOpen = key in openState ? openState[key] : open;
+  return `<details data-key="${key}"${isOpen ? " open" : ""}><summary>${esc(name)}</summary>${inner}</details>`;
+}
+function renderDrawer(){
+  if (!selected.length) return;
+  const spans = selected.map(id => S.spans.get(id)).filter(Boolean);
+  const key = spans.map(s => s.id + ":" + s.v + ":" + s.status + ":" + s.children.length).join("|");
+  if (key === drawerKey) return;
+  drawerKey = key;
+  const body = $("#dbody"), scroll = body.parentElement.scrollTop;
+  const first = spans[0];
+  $("#dtitle").textContent = spans.length > 1 ? `${first.lane ?? ""} · ${first.stage ?? first.name} · ${spans.length} attempts` : `${first.lane ?? ""}${first.stage ? " · " + first.stage : ""}`;
+  body.innerHTML = spans.map((s, i) => {
+    const attrs = Object.entries(s.attrs).filter(([k, v]) => k !== "badge" && v !== null && v !== undefined);
+    const parts = [
+      `<h2>${spans.length > 1 ? `<span class="meta">#${i+1}</span>` : ""}${esc(s.name)} <span class="pill s-${s.status}">${esc(s.status)}</span></h2>`,
+      `<div class="meta">${esc(s.kind)} · started +${fmtDur(s.t0 - (S.t0 ?? s.t0))} · ${fmtDur(spanDur(s))}${s.t1 ? "" : " so far"}</div>`,
+    ];
+    if (s.error) parts.push(`<pre class="err">${esc(s.error)}</pre>`);
+    if (attrs.length) parts.push(section(s.id, "attributes", `<table class="kv">${attrs.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${linkify(typeof v === "object" ? JSON.stringify(v) : String(v))}</td></tr>`).join("")}</table>`, true));
+    if (s.input != null) parts.push(section(s.id, "input", show(s.input), s.kind === "llm" ? false : true));
+    if (s.output != null) parts.push(section(s.id, "output", show(s.output), true));
+    if (s.events.length) parts.push(section(s.id, `events (${s.events.length})`, s.events.map(evLine).join(""), true));
+    if (s.children.length) parts.push(section(s.id, `steps inside (${s.children.length})`, s.children.map(id => {
+      const c = S.spans.get(id);
+      return `<div class="child" data-ids="${c.id}"><span class="s-${c.status}"><span class="dot"></span></span><span class="nm">${esc(c.name)}</span><span class="kind">${esc(c.kind)}</span><span class="dur">${fmtDur(spanDur(c))}</span>${c.attrs.badge ? `<span class="kind">${esc(c.attrs.badge)}</span>` : ""}</div>`;
+    }).join(""), true));
+    if (s.parent && S.spans.has(s.parent)) parts.push(`<div class="child" data-ids="${s.parent}">↑ <span class="nm">part of ${esc(S.spans.get(s.parent).name)}</span></div>`);
+    return `<div class="sp">${parts.join("")}</div>`;
+  }).join("");
+  body.parentElement.scrollTop = scroll;
+}
+function linkify(t){ const e = esc(t); return /^https?:\/\/\S+$/.test(t) ? `<a href="${e}" target="_blank" rel="noopener" style="color:var(--accent)">${e}</a>` : e; }
+function openDrawer(ids){ selected = ids; drawerKey = ""; $("#drawer").classList.add("open"); dirty = true; }
+function closeDrawer(){ selected = []; $("#drawer").classList.remove("open"); dirty = true; }
+
+function render(){
+  renderSummary();
+  if (!S.id){ $("#view").innerHTML = `<div id="empty">No runs yet. Record one with <code>tracelight.run(...)</code>, or try <code>tracelight demo</code>.</div>`; return; }
+  const x = $("#view").scrollLeft, y = $("#view").scrollTop;
+  if (view === "grid") renderGrid(); else if (view === "timeline") renderTimeline(false); else renderTree();
+  $("#view").scrollLeft = x; $("#view").scrollTop = y;
+  renderDrawer();
+}
+
+// ---- wiring -------------------------------------------------------------------------
+document.addEventListener("click", ev => {
+  const t = ev.target.closest("[data-ids]");
+  if (t && !t.classList.contains("s-queued")) { openDrawer(t.dataset.ids.split(",")); }
+  const tab = ev.target.closest(".tabs button");
+  if (tab){ view = tab.dataset.view; localSet("tl.view", view); document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b === tab)); dirty = true; }
+});
+document.addEventListener("toggle", ev => { const k = ev.target.dataset && ev.target.dataset.key; if (k) openState[k] = ev.target.open; }, true);
+$("#close").onclick = closeDrawer;
+$("#runs").onchange = e => { $("#follow").checked = false; select(e.target.value); };
+$("#follow").onchange = () => loadRuns();
+$("#nested").onchange = () => { dirty = true; };
+$("#theme").onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const next = cur === "light" ? "dark" : "light"; document.documentElement.dataset.theme = next; localSet("tl.theme", next);
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+(() => { const t = localGet("tl.theme"); if (t) document.documentElement.dataset.theme = t;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.view === view)); })();
+
+loadRuns();
+setInterval(loadRuns, 2500);
+setInterval(async () => { await poll(); if (dirty || (S.id && !S.ended)) { dirty = false; render(); } }, 700);
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+[project]
+name = "tracelight"
+version = "0.1.0"
+description = "A live, local monitor for agentic workflows: see every agent, tool call and LLM step as it runs"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+# The core has no dependencies: recording and the monitor use the standard library only.
+dependencies = []
+
+[project.optional-dependencies]
+langchain = ["langchain-core>=0.3"]
+
+[project.scripts]
+tracelight = "tracelight.server:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "langchain-core>=0.3",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
