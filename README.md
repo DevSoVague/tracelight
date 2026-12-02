@@ -157,6 +157,9 @@ Every node event repeats `node`, `agent` and `item`, so each line stands on its 
 uv sync && uv run pytest -q      # 19 tests: events, threads, server, upmc-format files, OpenAI streaming, LangChain, demo
 ```
 
-Used by [rsolve](https://github.com/DevSoVague/rsolve): one card per SNP, 15 steps across four agents (sources, enrichment, reconciliation, summary), and its LLM drafts streaming live.
+## Used by
+
+- **Frontier engine** (COPD drug-discovery hypotheses, Nucleate BioHack 2026, MedTech track): where tracelight began as the Node Monitor. Ideas flow through profile, inactive-asset, active-landscape and red-team agents, one card per idea. tracelight opens its run files as they are, and `tl.observer()` replaces its original observer.
+- **rsolve** (SNP evidence reconciliation, Nucleate BioHack 2026, BioTech track): one card per SNP, 15 steps across four agents (sources, enrichment, reconciliation, summary), with LLM drafts streaming live.
 
 MIT licence.
